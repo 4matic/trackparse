@@ -359,6 +359,56 @@ static void ceiling_trailing_junk(void *p) {
   check_ceiling("repeated trailing junk", d, 2 * hz_slowdown());
 }
 
+/* One of the inputs that were quadratic once, parsed with o, under the ceiling. */
+static tp_track ceiling_long(const char *what, tp_str input, tp_parse_options *o) {
+  timed_parse t;
+  double d;
+  memset(&t, 0, sizeof t);
+  t.input = input;
+  t.o = o;
+  t.which = 3;
+  d = hz_best_of3(do_timed_parse, &t);
+  printf("  %s: %.4f s\n", what, d);
+  check_ceiling(what, d, 2 * hz_slowdown());
+  return tp_api_parse_with(input, o);
+}
+
+/* The R2.2 suffix strip rescanned the text per suffix (6 s here) and the R6.7 tight dash
+ * rendered the whole prefix per dash (25 s). The R8.3 and R9.2 shapes are here because JS and
+ * Python had the same bug there. */
+static void ceiling_long_repeated(void *p) {
+  tp_parse_options o, known;
+  tp_track track;
+  (void)p;
+  memset(&o, 0, sizeof o);
+
+  track = ceiling_long("20,000 platform suffixes",
+                       tp_concat(TP_S("x"), tp_repeat(TP_S(" - Topic"), 20000)), &o);
+  if (!tp_str_eq(track.title, TP_S("x")) || track.junk.n != 20000) {
+    hz_fail("suffixes: title %s, %lu junk", hz_q(track.title), (unsigned long)track.junk.n);
+  }
+
+  track = ceiling_long("4,000 alternating credit markers",
+                       tp_concat(TP_S("t"), tp_repeat(TP_S(" feat. a prod. b"), 4000)), &o);
+  if (!tp_str_eq(track.title, TP_S("t")) || track.artists.n != 2) {
+    hz_fail("cuts: title %s, %lu artists", hz_q(track.title), (unsigned long)track.artists.n);
+  }
+  track = ceiling_long("8,000 empty credit lists",
+                       tp_concat(TP_S("t"), tp_repeat(TP_S(" feat. (zz)"), 8000)), &o);
+  if (track.artists.n != 0) hz_fail("empty lists: %lu artists", (unsigned long)track.artists.n);
+
+  track = ceiling_long("16,000 duplicate artists",
+                       tp_concat(tp_repeat(TP_S("a, "), 16000), TP_S("a - t")), &o);
+  if (track.artists.n != 1) hz_fail("dedup: %lu artists", (unsigned long)track.artists.n);
+
+  memset(&known, 0, sizeof known);
+  known.mode = TP_MODE_YOUTUBE;
+  tp_push(known.known_artists, TP_S("zz"));
+  track = ceiling_long("8,000 tight dashes with a known artist",
+                       tp_concat(TP_S("x"), tp_repeat(TP_S("-ab"), 8000)), &known);
+  if (!tp_str_eq(track.title, TP_S("ab"))) hz_fail("dash: title %s", hz_q(track.title));
+}
+
 static void put2(tp_buf *b, int n) {
   tp_buf_byte(b, (char)('0' + n / 10 % 10));
   tp_buf_byte(b, (char)('0' + n % 10));
@@ -499,6 +549,7 @@ int main(int argc, char **argv) {
   run_fixed("CeilingTenThousandCodePoints", ceiling_10k_code_points);
   run_fixed("CeilingRepeatedFeatCredits", ceiling_feat_credits);
   run_fixed("CeilingRepeatedTrailingJunk", ceiling_trailing_junk);
+  run_fixed("CeilingLongRepeatedInputs", ceiling_long_repeated);
   run_fixed("CeilingTenThousandLines", ceiling_10k_lines);
   run_fixed("CeilingTwoThousandEdits", ceiling_2000_edits);
 

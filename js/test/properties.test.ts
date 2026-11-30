@@ -4,7 +4,7 @@ import { join } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { format, normalize, type ParsedTrack, parse } from "../src/index.js";
+import { format, normalize, type ParsedTrack, type ParseOptions, parse } from "../src/index.js";
 import { dedupKey } from "../src/words.js";
 import { specDir } from "./runner.js";
 
@@ -185,6 +185,34 @@ describe("invariants", () => {
     expect(track.title).toBe("T");
     expect(track.junk).toHaveLength(2_666);
     expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it("1. long repeated inputs are linear", () => {
+    // Each of these once took time quadratic in its length: the R2.2 suffix strip rescanned the
+    // text per suffix (6 s here), the R8.3 credit cuts rebuilt the title per cut (2.5 s), the
+    // R9.2 dedup filtered every entry per duplicate (1.3 s) and the R6.7 tight dash rendered the
+    // whole prefix per dash (4 s). Linear code needs well under a second.
+    const timed = (input: string, options?: ParseOptions) => {
+      const t0 = performance.now();
+      const track = parse(input, options);
+      expect(performance.now() - t0, input.slice(0, 24)).toBeLessThan(1000);
+      return track;
+    };
+    const suffixes = timed(`x${" - Topic".repeat(8_000)}`);
+    expect(suffixes.title).toBe("x");
+    expect(suffixes.junk).toHaveLength(8_000);
+
+    const cuts = timed(`t${" feat. a prod. b".repeat(4_000)}`);
+    expect(cuts.title).toBe("t");
+    expect(cuts.artists.map((a) => `${a.role} ${a.name}`)).toEqual(["featured a", "producer b"]);
+    expect(timed(`t${" feat. (zz)".repeat(8_000)}`).artists).toEqual([]);
+
+    const dedup = timed(`${"a, ".repeat(16_000)}a - t`);
+    expect(dedup.artists.map((a) => a.name)).toEqual(["a"]);
+
+    const dash = timed(`x${"-ab".repeat(8_000)}`, { mode: "youtube", knownArtists: ["zz"] });
+    expect(dash.title).toBe("ab");
+    expect(dash.warnings).toContain("unspacedDashSplit");
   });
 
   it("2. normalize is idempotent", () => {
