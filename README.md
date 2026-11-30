@@ -124,11 +124,11 @@ and C's [`trackparse_track_to_json`](c/README.md#json) give this same JSON.
 |---|---|
 | **13,565** shared fixtures | [1,280 written by hand](https://4matic.github.io/trackparse/project/testing/#handwritten-1280-cases), [12,285 generated](https://4matic.github.io/trackparse/project/testing/#generated-12285-cases) from combinations. 100% pass in JS, Python, Rust, Go and C, nothing skipped. |
 | **1,239** of them on tracklists | 303 handwritten, 936 generated. They cover line splitting, times, bullets and Markdown, warnings and edits |
-| **1,435** JS tests | Every fixture, a schema check on every output, property-based tests of the [spec invariants](https://4matic.github.io/trackparse/reference/spec/#invariants), API tests |
+| **1,436** JS tests | Every fixture, a schema check on every output, property-based tests of the [spec invariants](https://4matic.github.io/trackparse/reference/spec/#invariants), API tests |
 | **27** version types | [Remix, VIP, bootleg, extended, radio, original, live, remaster, sped up and more](https://4matic.github.io/trackparse/guides/versions/#the-27-types) |
-| **0** dependencies in JS, Python, Go and C | The Rust crate has one, `unicode-normalization`. The C library needs only libc, `libm` and threads. The JS package is ESM + CJS with TypeScript types, about 18 kB gzipped. `trackparse/tracklist` adds about 8.4 KiB, only if you import it |
+| **0** dependencies in JS, Python, Go and C | The Rust crate has one, `unicode-normalization`. The C library needs only libc, `libm` and threads. The JS package is ESM + CJS with TypeScript types, about 19 kB gzipped. `trackparse/tracklist` adds about 8.4 KiB, only if you import it |
 | **Node 18+** | CI runs the full suite on 22 and 24, and every fixture against the built package on 18 and 20 |
-| **Python 3.9+** | 1,427 pytest tests on 3.9 to 3.14, plus every fixture against the built wheel. Output is byte-identical to JS |
+| **Python 3.9+** | 1,428 pytest tests on 3.9 to 3.14, plus every fixture against the built wheel. Output is byte-identical to JS |
 | **Rust 1.74+** | Every fixture, the tracklist invariants and the typed API tests on stable and on 1.74. Output is byte-identical to JS on every fixture and on about 790,000 random inputs |
 | **Go 1.22+** | Every fixture, the spec invariants and the examples with `go test -race` on 1.22 and on the latest stable. Output is byte-identical to JS on every fixture and on about 790,000 random inputs |
 | **C11, C++17** | Every fixture, the spec invariants, threads, locales and allocation failure at every step. GCC and Clang on x86-64, GCC on ARM64 and 32-bit x86, GCC 9 with CMake 3.16, Apple Clang and MSVC; AddressSanitizer, UBSan, ThreadSanitizer, MemorySanitizer and Valgrind; libFuzzer targets. A header-only C++17 wrapper on top. Output is byte-identical to JS on every fixture and on 60,000 random inputs on every push and pull request |

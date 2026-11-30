@@ -669,18 +669,18 @@ Each of these was written wrong at least once and caught in review. Check them w
 
 | Don't write | Write instead, and why |
 |---|---|
-| "linear time" | Hand-written scanners, no regex backtracking. The R9.2 dedup in JS and Python is quadratic on thousands of repeated `feat.` credits (Rust, Go and C are near-linear). In every port a long `knownArtists` name is slow on a long input (see Known gaps). |
+| "linear time" | Hand-written scanners, no regex backtracking. Every rule is linear on the repeated shapes the suites time (suffixes, credit markers, duplicate names, tight dashes, trailing junk), but a long `knownArtists` name is slow on a long input in every port (see Known gaps), so no page may promise linear time for any options. |
 | "under 100 ms" for every port | True for JS (10 to 70 ms on 10,000 code points) and Rust (under 20 ms, release build). Python takes 40 to 170 ms. The suites enforce 1 s (JS, Python) and 2 s (Rust). Go: 3 to 7 ms (`go test -bench Parse10k` in `go/`, on an i7-4770S, Go 1.24, with other jobs running; JS on the same inputs 4 to 18 ms), ceiling 2 s. C: 1.4 to 5.7 ms (`test_bench` from a CMake Release build, GCC 9 at `-O3`, same i7-4770S, load average 6 from other jobs), ceiling 2 s. So "at most tens of milliseconds" holds for JS, Rust, Go and C, not Python. A 10,000-line tracklist: Go 0.33 to 0.38 s, C 0.34 to 0.39 s, JS 0.8 to 0.9 s. |
 | "identical output for any input" | Identical on every fixture input. The Rust crate takes NFC from `unicode-normalization` (Unicode 18), Node 24 has Unicode 17, so 32 new combining marks can be ordered differently. Link `project/ports/#what-the-rust-port-taught`. |
 | "zero dependencies" for the project | Zero in JS, Python and Go (the Go tables are generated from Node, not taken from `golang.org/x/text`). Rust has one, `unicode-normalization`. C needs only the C standard library, `libm` and the system's threads (pthreads, or Windows SRW locks); C++ is needed only for the wrapper's tests. |
 | "on vcpkg / Conan", "install the C library with a package manager" | No package manager carries it. FetchContent from the release tarball, the amalgamation, or an install from source with `find_package` and pkg-config, the tarball and the amalgamation from 0.7.1, the first C release with files. |
 | "no recursion" for C | One recursive function, the JSON writer `tp_json_write`, bounded by the reader's `TP_JSON_MAX_DEPTH` (200). The pipeline has none. |
-| a size in mixed units | Core: about 18 kB gzip. Tracklist entry: about 8.4 KiB (8,606 B), budget 9 KiB. Re-measure with `pnpm --filter trackparse build && pnpm --filter trackparse size`. |
+| a size in mixed units | Core: about 19 kB gzip (18,972 B). Tracklist entry: about 8.4 KiB (8,606 B), budget 9 KiB. Re-measure with `pnpm --filter trackparse build && pnpm --filter trackparse size`. |
 | every suite checks "no word goes missing" | Only `rust/tests/properties.rs`, `go/properties_test.go` and `c/tests/test_properties.c` (the check is in `c/tests/hardening.c`) have that test today. |
 | "Neuropunk" on the site | "a private corpus of real podcast tracklists". Fixture file names and `source` values keep the name; the site and READMEs don't. |
 
 Numbers that appear in many files (grep all of them when one changes): fixture counts (13,565 =
-1,280 handwritten + 12,285 generated), test counts (vitest 1,435, pytest 1,427), CI matrices
+1,280 handwritten + 12,285 generated), test counts (vitest 1,436, pytest 1,428), CI matrices
 (Node 22/24 + 18/20, Python 3.9 to 3.14, Rust stable + 1.74, Go stable + 1.22, C: GCC, Clang,
 ARM64, shared, macOS, MSVC, 32-bit x86 and GCC 9 with CMake 3.16), the 27 version types, the sizes
 above. `spec/generator/README.md` links the site anchor `#generated-12285-cases`, which changes
@@ -773,8 +773,6 @@ with the count.
 
 ## Known gaps (not yet fixed)
 
-- R9.2 dedup is quadratic in JS and Python on thousands of repeated credits (Rust, Go and C are
-  near-linear).
 - `knownArtists` is slow with a long name on a long input, in every port: at each start position
   `matchKnownAt` (R7.3a, `js/src/context.ts`) builds the dedup key of every slice that ends at a
   boundary inside the `2 * longest + 8` window, so the cost grows with the input length times
@@ -788,6 +786,18 @@ with the count.
   characters of commas took minutes in Go's `FuzzParse`. So the totality checks pass the input as
   a known artist only up to 256 code points (`knownSelf` in `go/properties_test.go`, `known_self`
   in `c/tests/hardening.c`); a faster search would let them drop that limit.
+  The R6.7 tight-dash scan (`unspacedDash`, modes `youtube` and `filename`) has the same
+  dependence on the name's length: it builds the dedup key of the text before a dash only while
+  that text has no more "solid" code points (not whitespace, not U+0300–U+036F) than the longest
+  known key, so with short names the scan is linear, and with a name of n code points it can
+  build up to n / 2 keys of up to n code points each. Text made of combining marks is not
+  counted, so `"a" + U+0301 × 40,000 + "-ab" × 3,000` with any known artist still takes seconds
+  (Go 17 s). Both need an incremental dedup key to fix.
+- Python takes "letter" (R0.6) from the interpreter's Unicode data (`str.isalpha()`), so a code
+  point newer than that data is not a letter there: Python 3.12 has Unicode 15, Node 24 has 17,
+  and `\u2012` + U+330AC (a CJK ideograph added later) is a tight-dash candidate in JS, Rust, Go
+  and C but not in Python (found by `scripts/fuzz-ports.mjs --seed=5`). Every fixture input
+  agrees. Generated tables, as in Go and C, would close it.
 - `format(track, { feat: "nope" })` drops the featured artists in JS and Python (and in Go, which
   matches JS: `FormatOptions{Feat: "nope"}`, and in C's JSON door, which matches JS too) instead of
   falling back to the default, unlike other bad options. The typed C setter takes an enum, so a

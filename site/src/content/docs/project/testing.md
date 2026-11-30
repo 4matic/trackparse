@@ -63,6 +63,9 @@ generator of their own, so none of them needs an extra test dependency. The chec
   takes tens of milliseconds in JavaScript and Rust, a few milliseconds in Go and C, and well
   under a second in Python. The ceiling is loose so that a busy CI machine doesn't fail the run
   but a blowup does;
+- long repeated inputs finish inside the same kind of ceiling: thousands of platform suffixes,
+  credit markers, duplicate names and tight dashes in one string, each a shape that once took
+  time quadratic in its length;
 - [`normalize`](/trackparse/reference/functions/#normalizeinput) is idempotent;
 - whitespace, dash and zero-width noise don't change the result;
 - every output validates against the JSON Schema (JavaScript and Python with a schema library,
