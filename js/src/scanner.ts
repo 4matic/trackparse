@@ -132,11 +132,6 @@ export function concatSkel(a: Skel, b: Skel): Skel {
   return { text: a.text + b.text, pos: [...a.pos, ...b.pos], groups: a.groups };
 }
 
-/** Remove the units in [start, end). */
-export function cutSkel(s: Skel, start: number, end: number): Skel {
-  return concatSkel(sliceSkel(s, 0, start), sliceSkel(s, end));
-}
-
 /** The group behind the placeholder at `index`, if it is one. */
 export function groupAt(s: Skel, index: number): Group | undefined {
   if (s.text[index] !== PH) return undefined;

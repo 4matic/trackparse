@@ -23,7 +23,6 @@ from ._mode import PositionedJunk
 from ._scanner import (
     PH,
     Skel,
-    cut_skel,
     groups_of,
     is_spaced_bullet_at,
     is_spaced_dash_at,
@@ -168,21 +167,25 @@ def _extract_unbracketed_credits(inp: Skel, out: Extracted, ctx: Ctx) -> Skel:
     runs to the next placeholder, the next marker of the other kind, or the end; later feat
     markers inside a featured list are joiners (R7.2)."""
     markers = _title_markers(inp, ctx)
+    if not markers:
+        return inp
+    n = len(inp.text)
+    # R0.8: both lookups below are tables built once, so thousands of markers stay linear.
+    # next_group[k] is the first placeholder at or after k, or n.
+    next_group = [n] * (n + 1)
+    for k in range(n - 1, -1, -1):
+        next_group[k] = k if inp.text[k] == PH else next_group[k + 1]
+    # next_other[k] is the first marker after k of the other kind, or len(markers). Markers
+    # are in text order and do not overlap, so every later marker starts after this one ends.
+    next_other = [len(markers)] * len(markers)
+    for k in range(len(markers) - 2, -1, -1):
+        next_other[k] = next_other[k + 1] if markers[k + 1].role == markers[k].role else k + 1
     cuts: list[tuple[int, int]] = []
     i = 0
     while i < len(markers):
         hit = markers[i]
-        list_end = inp.text.find(PH, hit.end)
-        if list_end < 0:
-            list_end = len(inp.text)
-        other = next(
-            (
-                m
-                for k, m in enumerate(markers)
-                if k > i and m.role != hit.role and m.start >= hit.end
-            ),
-            None,
-        )
+        list_end = next_group[hit.end]
+        other = markers[next_other[i]] if next_other[i] < len(markers) else None
         if other is not None and other.start < list_end:
             list_end = other.start
         lst = trim_skel(slice_skel(inp, hit.end, list_end))
@@ -201,10 +204,16 @@ def _extract_unbracketed_credits(inp: Skel, out: Extracted, ctx: Ctx) -> Skel:
             list_end = hit.end
         while i < len(markers) and markers[i].start < list_end:
             i += 1
-    skel = inp
-    for start, end in reversed(cuts):
-        skel = cut_skel(skel, start, end)
-    return skel
+    # The cuts are in text order and do not overlap: copy what lies between them in one pass.
+    cuts.append((n, n))
+    text_parts: list[str] = []
+    pos_out: list[int] = []
+    frm = 0
+    for start, end in cuts:
+        text_parts.append(inp.text[frm:start])
+        pos_out.extend(inp.pos[frm:start])
+        frm = end
+    return Skel("".join(text_parts), pos_out, inp.groups)
 
 
 def _strip_trailing_junk(inp: Skel, out: Extracted, ctx: Ctx) -> Skel:

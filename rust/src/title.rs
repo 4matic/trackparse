@@ -168,7 +168,8 @@ fn extract_unbracketed_credits(input: &Skel, out: &mut Extracted, ctx: &mut Ctx<
     if markers.is_empty() {
         return input.clone();
     }
-    // `indexOf(PH, from)` for every `from`, computed once so many markers stay linear (R0.8).
+    // R0.8: both lookups below are tables built once, so thousands of markers stay linear.
+    // `next_group[k]` is the first placeholder at or after `k`, or `len`.
     let len = input.text.len();
     let mut next_group = vec![len; len + 1];
     for k in (0..len).rev() {
@@ -181,12 +182,23 @@ fn extract_unbracketed_credits(input: &Skel, out: &mut Extracted, ctx: &mut Ctx<
             *slot = next;
         }
     }
+    // `next_other[k]` is the first marker after `k` of the other kind, or `markers.len()`.
+    // Markers are in text order and do not overlap, so every later marker starts after this
+    // one ends.
+    let mut next_other = vec![markers.len(); markers.len()];
+    for k in (0..markers.len()).rev() {
+        let same =
+            matches!((markers.get(k), markers.get(k + 1)), (Some(a), Some(b)) if a.role == b.role);
+        let next = if same { next_other.get(k + 1).copied().unwrap_or(k + 1) } else { k + 1 };
+        if let Some(slot) = next_other.get_mut(k) {
+            *slot = next;
+        }
+    }
     let mut cuts: Vec<(usize, usize)> = Vec::new();
     let mut i = 0;
     while let Some(hit) = markers.get(i) {
         let mut list_end = next_group.get(hit.end).copied().unwrap_or(len);
-        let other = markers.iter().skip(i + 1).find(|m| m.role != hit.role && m.start >= hit.end);
-        if let Some(other) = other {
+        if let Some(other) = next_other.get(i).and_then(|&o| markers.get(o)) {
             if other.start < list_end {
                 list_end = other.start;
             }

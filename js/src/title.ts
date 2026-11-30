@@ -4,7 +4,6 @@ import type { Ctx } from "./context.js";
 import { type Credit, type PositionedYear, splitCredits } from "./credits.js";
 import type { PositionedJunk } from "./mode.js";
 import {
-  cutSkel,
   groupsOf,
   isSpacedBulletAt,
   isSpacedDashAt,
@@ -166,13 +165,28 @@ function titleMarkers(s: Skel, ctx: Ctx): MarkerHit[] {
  */
 function extractUnbracketedCredits(input: Skel, out: Extracted, ctx: Ctx): Skel {
   const markers = titleMarkers(input, ctx);
+  if (markers.length === 0) return input;
+  const n = input.text.length;
+  // R0.8: both lookups below are tables built once, so thousands of markers stay linear.
+  // nextGroup[k] is the first placeholder at or after k, or n.
+  const nextGroup: number[] = new Array<number>(n + 1);
+  nextGroup[n] = n;
+  for (let k = n - 1; k >= 0; k--)
+    nextGroup[k] = input.text[k] === PH ? k : (nextGroup[k + 1] as number);
+  // nextOther[k] is the first marker after k of the other kind, or markers.length. Markers are
+  // in text order and do not overlap, so every later marker starts after this one ends.
+  const nextOther: number[] = new Array<number>(markers.length);
+  for (let k = markers.length - 1; k >= 0; k--) {
+    const after = markers[k + 1];
+    nextOther[k] =
+      after && after.role === (markers[k] as MarkerHit).role ? (nextOther[k + 1] as number) : k + 1;
+  }
   const cuts: [number, number][] = [];
   let i = 0;
   while (i < markers.length) {
     const hit = markers[i] as MarkerHit;
-    let listEnd = input.text.indexOf(PH, hit.end);
-    if (listEnd < 0) listEnd = input.text.length;
-    const other = markers.find((m, k) => k > i && m.role !== hit.role && m.start >= hit.end);
+    let listEnd = nextGroup[hit.end] as number;
+    const other = markers[nextOther[i] as number];
     if (other && other.start < listEnd) listEnd = other.start;
     const list = trimSkel(sliceSkel(input, hit.end, listEnd));
     if (list.text.length > 0) {
@@ -196,9 +210,17 @@ function extractUnbracketedCredits(input: Skel, out: Extracted, ctx: Ctx): Skel 
     }
     while (i < markers.length && (markers[i] as MarkerHit).start < listEnd) i++;
   }
-  let skel = input;
-  for (const [start, end] of cuts.reverse()) skel = cutSkel(skel, start, end);
-  return skel;
+  // The cuts are in text order and do not overlap: copy what lies between them in one pass.
+  cuts.push([n, n]);
+  let text = "";
+  const pos: number[] = [];
+  let from = 0;
+  for (const [start, end] of cuts) {
+    text += input.text.slice(from, start);
+    for (let k = from; k < start; k++) pos.push(input.pos[k] as number);
+    from = end;
+  }
+  return { text, pos, groups: input.groups };
 }
 
 /**

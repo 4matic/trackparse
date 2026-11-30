@@ -187,25 +187,28 @@ typedef TP_VEC(credit_cut) credit_cut_vec;
 TP_PRIVATE tp_skel tp_extract_unbracketed_credits(tp_skel input, tp_extracted *out, tp_ctx *c) {
   tp_marker_hit_vec markers = tp_title_markers(input, c);
   if (markers.n == 0) return input;
-  /* indexOf(PH, from) for every from, computed once so many markers stay linear (R0.8). */
+  /* R0.8: both lookups below are tables built once, so thousands of markers stay linear.
+   * next_group[k] is the first placeholder at or after k, or n. */
   ptrdiff_t n = (ptrdiff_t)input.text.n;
   ptrdiff_t *next_group = tp_alloc_array((size_t)n + 1, sizeof *next_group);
   next_group[n] = n;
   for (ptrdiff_t k = n - 1; k >= 0; k--) {
     next_group[k] = input.text.p[k] == TP_PH ? k : next_group[k + 1];
   }
-  credit_cut_vec cuts = {0};
+  /* next_other[k] is the first marker after k of the other kind, or count. Markers are in text
+   * order and do not overlap, so every later marker starts after this one ends. */
   ptrdiff_t count = (ptrdiff_t)markers.n;
+  ptrdiff_t *next_other = tp_alloc_array((size_t)count, sizeof *next_other);
+  for (ptrdiff_t k = count - 1; k >= 0; k--) {
+    bool same = k + 1 < count && tp_str_eq(markers.p[k + 1].role, markers.p[k].role);
+    next_other[k] = same ? next_other[k + 1] : k + 1;
+  }
+  credit_cut_vec cuts = {0};
   for (ptrdiff_t i = 0; i < count;) {
     tp_marker_hit hit = markers.p[i];
     ptrdiff_t list_end = next_group_at(next_group, n, hit.end);
-    for (ptrdiff_t k = i + 1; k < count; k++) {
-      const tp_marker_hit *m = &markers.p[k];
-      if (!tp_str_eq(m->role, hit.role) && m->start >= hit.end) {
-        if (m->start < list_end) list_end = m->start;
-        break;
-      }
-    }
+    ptrdiff_t other = next_other[i];
+    if (other < count && markers.p[other].start < list_end) list_end = markers.p[other].start;
     tp_skel part = tp_slice_skel(&input, hit.end, list_end);
     tp_skel list = tp_trim_skel(&part);
     if (!tp_skel_is_empty(&list)) {
