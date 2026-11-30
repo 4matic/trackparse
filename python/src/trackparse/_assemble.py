@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 from collections.abc import Sequence
 from typing import Optional, Protocol, TypeVar, cast
 
@@ -23,51 +24,63 @@ def to_artist(c: Credit) -> Artist:
 
 
 class _Entry:
-    __slots__ = ("alive", "joiner", "list", "name", "role", "source")
+    __slots__ = ("alive", "at", "joiner", "list", "name", "role", "source")
 
-    def __init__(self, c: Credit) -> None:
+    def __init__(self, c: Credit, at: int) -> None:
         self.name = c.name
         self.role = c.role
         self.joiner = c.joiner
         self.source = c.source
         self.list = c.list
         self.alive = True
+        #: Index in the entry order.
+        self.at = at
 
 
 class _Lists:
-    """Alive members of every credit list, in entry order (R7.6 bookkeeping)."""
+    """Alive members of every credit list, in entry order (R7.6 bookkeeping).
+
+    R0.8: each list is a min-heap of entry indices, so "the first remaining name" costs a
+    logarithm, not a pass over every entry. A heap may hold indices of names that died or
+    moved to another list; they are dropped when they reach the top.
+    """
 
     def __init__(self, entries: list[_Entry]) -> None:
-        self._members: dict[int, list[_Entry]] = {}
+        self._entries = entries
+        self._heaps: dict[int, list[int]] = {}
         for e in entries:
-            self._members.setdefault(e.list, []).append(e)
+            # Entry order is ascending, and an ascending list is a heap.
+            self._heaps.setdefault(e.list, []).append(e.at)
+
+    def _member(self, list_id: int, x: int) -> bool:
+        e = self._entries[x]
+        return e.alive and e.list == list_id
 
     def pass_joiner(self, e: _Entry, joiner: Optional[str]) -> None:
         """R7.6: ``e`` leaves its list. If it was the list's first remaining name, the next
-        remaining name of that list takes ``joiner``."""
-        members = [x for x in self._members.get(e.list, []) if x.alive]
-        if not members or members[0] is not e:
+        remaining name of that list takes ``joiner``. The caller removes or re-adds ``e``
+        afterwards."""
+        h = self._heaps[e.list]
+        while h and not self._member(e.list, h[0]):
+            heapq.heappop(h)
+        if not h or h[0] != e.at:
             return
-        if len(members) > 1:
-            members[1].joiner = joiner
+        while h and (h[0] == e.at or not self._member(e.list, h[0])):
+            heapq.heappop(h)
+        if h:
+            self._entries[h[0]].joiner = joiner
 
-    def move(self, e: _Entry, new_list: int, entries: list[_Entry]) -> None:
-        """``e`` joins ``new_list`` (kept in global entry order, like the JS filter)."""
-        old = self._members.get(e.list, [])
-        if e in old:
-            old.remove(e)
+    def move(self, e: _Entry, new_list: int) -> None:
+        """``e`` joins ``new_list`` (kept in entry order)."""
         e.list = new_list
-        order = {id(x): i for i, x in enumerate(entries)}
-        lst = self._members.setdefault(new_list, [])
-        lst.append(e)
-        lst.sort(key=lambda x: order[id(x)])
+        heapq.heappush(self._heaps.setdefault(new_list, []), e.at)
 
 
 def dedup_artists(credits: Sequence[Credit]) -> list[Artist]:
     """R9.2: keep the first occurrence. A later lower/equal-precedence duplicate is removed
     (R7.6 joiner inheritance); a later higher-precedence duplicate (role upgrade) gives the kept
     entry its role, joiner and source, and the kept entry moves into that occurrence's list."""
-    entries = [_Entry(c) for c in credits]
+    entries = [_Entry(c, i) for i, c in enumerate(credits)]
     lists = _Lists(entries)
     index: dict[str, _Entry] = {}
     for e in entries:
@@ -83,7 +96,7 @@ def dedup_artists(credits: Sequence[Credit]) -> list[Artist]:
             kept.joiner = e.joiner
             kept.source = e.source
             e.alive = False
-            lists.move(kept, e.list, entries)
+            lists.move(kept, e.list)
         else:
             lists.pass_joiner(e, e.joiner)
             e.alive = False
