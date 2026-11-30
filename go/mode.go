@@ -76,27 +76,37 @@ func lastRuneIndex(t []rune, r rune) int {
 
 // stripPlatformSuffixes is R2.2: strip trailing platform suffixes (longest first, repeatedly).
 func stripPlatformSuffixes(s []rune, c *ctx, junk *[]positionedJunk) []rune {
+	// The text is lowercased and measured once and only end moves left, so thousands of
+	// repeated suffixes stay linear (R0.8). u16 is the UTF-16 length of text[:end]: a suffix
+	// is ASCII (they must stay inside the BMP for this), so it is as long in UTF-16.
 	text := append([]rune(nil), s...)
+	lower := asciiLowerRunes(text)
+	suffixes := make([][]rune, len(c.t.platformSuffixes))
+	for i, suffix := range c.t.platformSuffixes {
+		suffixes[i] = []rune(asciiLower(suffix))
+	}
+	u16 := utf16Len(text)
+	end := len(text)
 	for stripped := true; stripped; {
 		stripped = false
-		lower := asciiLowerRunes(text)
-		for _, suffix := range c.t.platformSuffixes {
-			suffixLower := []rune(asciiLower(suffix))
-			if !hasRuneSuffix(lower, suffixLower) {
+		for _, suffixLower := range suffixes {
+			sl := len(suffixLower)
+			if sl == 0 || !hasRuneSuffix(lower[:end], suffixLower) {
 				continue
 			}
-			start := len(text) - len(suffixLower)
+			start := end - sl
 			*junk = append(*junk, positionedJunk{
-				raw:  string(tail(text, start+3)),
+				raw:  string(sub(text, start+3, end)),
 				kind: JunkKindPlatform,
-				pos:  utf16Len(sub(text, 0, start)) + 3,
+				pos:  u16 - sl + 3,
 			})
-			text = sub(text, 0, start)
+			end = start
+			u16 -= sl
 			stripped = true
 			break
 		}
 	}
-	return text
+	return text[:end]
 }
 
 // hasExtension reports whether s ends in a known file extension (R2.3).

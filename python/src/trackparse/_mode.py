@@ -43,19 +43,27 @@ class Prelude(NamedTuple):
 
 def _strip_platform_suffixes(s: str, ctx: Ctx, junk: list[PositionedJunk]) -> str:
     """R2.2: strip trailing platform suffixes (longest first, repeatedly)."""
+    # The text is lowercased and measured once and only ``end`` moves left, so thousands of
+    # repeated suffixes stay linear (R0.8). ``u16`` is the UTF-16 length of ``s[:end]``: a
+    # suffix is ASCII (they must stay inside the BMP for this), so it is as long in UTF-16.
+    lower = ascii_lower(s)
+    suffixes = [ascii_lower(x) for x in ctx.t.platform_suffixes]
+    u16 = utf16_len(s)
+    end = len(s)
     stripped = True
     while stripped:
         stripped = False
-        lower = ascii_lower(s)
-        for suffix in ctx.t.platform_suffixes:
-            if not lower.endswith(ascii_lower(suffix)):
+        for suffix in suffixes:
+            sl = len(suffix)
+            if sl == 0 or not lower.endswith(suffix, 0, end):
                 continue
-            start = len(s) - len(suffix)
-            junk.append(PositionedJunk(s[start + 3 :], "platform", utf16_len(s[:start]) + 3))
-            s = s[:start]
+            start = end - sl
+            junk.append(PositionedJunk(s[start + 3 : end], "platform", u16 - sl + 3))
+            end = start
+            u16 -= sl
             stripped = True
             break
-    return s
+    return s[:end]
 
 
 def _extension_of(s: str, ctx: Ctx) -> Optional[str]:
