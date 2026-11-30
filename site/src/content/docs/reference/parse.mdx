@@ -78,6 +78,12 @@ unknown or malformed options fall back to their defaults. What differs between t
   defaults. The only failure is running out of memory, reported as `NULL`; no input makes it
   crash.
 
+The time grows with the length of the input, and a track string is short. If you parse text
+that someone else controls, on a server for example, cap its length first: a few thousand
+characters is far more than any real title needs. A very long
+[`knownArtists`](/trackparse/guides/artists/#knownartists) name makes a long input slower still,
+so cap those names too if they come from outside.
+
 The options are on the [Options](/trackparse/reference/options/) page. The other functions
 ([`parseArtists`](/trackparse/reference/functions/#parseartistsinput-options), [`format`](/trackparse/reference/functions/#formattrack-options), [`createParser`](/trackparse/reference/functions/#createparseroptions)) are under
 [Other functions](/trackparse/reference/functions/), and the output model is
