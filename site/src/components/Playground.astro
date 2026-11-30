@@ -761,7 +761,12 @@ const listExamples: { label: string; title: string; text: string }[] = [
 
   // A link to another input while the playground is open (pasted URL, back/forward).
   function loadHash() {
-    const params = new URLSearchParams(location.hash.slice(1));
+    // The page writes no link longer than MAX_HASH, and another encoder makes it at most three
+    // times as long. Anything longer is not a playground link: ignore it instead of parsing a
+    // huge input someone else chose on the visitor's main thread.
+    const params = new URLSearchParams(
+      location.hash.length > 3 * MAX_HASH ? "" : location.hash.slice(1),
+    );
     const t = params.get("track");
     const l = params.get("list");
     // An empty value (a cleared box) keeps the current text but still picks the tab.
