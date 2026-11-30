@@ -84,6 +84,23 @@ cases.forEach((c, i) => {
   write("wire", Buffer.from(JSON.stringify(c), "utf8"));
 });
 
+// The shapes that were quadratic once (R2.2 suffixes, R8.3 credit cuts, R9.2 duplicates, R6.7
+// tight dashes), short enough to mutate quickly; the same list as longRepeatedSeeds in
+// go/fuzz_test.go.
+const longRepeated = [
+  `x${" - Topic".repeat(300)}`,
+  `t${" feat. a prod. b".repeat(150)}`,
+  `t${" feat. (zz)".repeat(200)}`,
+  `${"a, ".repeat(800)}a - t`,
+  `x${"-ab".repeat(800)}`,
+];
+for (const s of longRepeated) {
+  const input = Buffer.from(s, "utf8");
+  for (let set = 0; set < 8; set++) write("parse", Buffer.concat([Buffer.from([set]), input]));
+  write("parse_artists", Buffer.concat([Buffer.from([0]), input]));
+  write("wire", Buffer.from(JSON.stringify({ fn: "parse", input: s, options: {} }), "utf8"));
+}
+
 for (const [target, set] of Object.entries(written)) {
   console.log(`${target}: ${set.size} seeds`);
 }

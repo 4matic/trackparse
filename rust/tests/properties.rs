@@ -338,6 +338,37 @@ fn repeated_trailing_junk_is_linear() {
 }
 
 #[test]
+fn long_repeated_inputs_are_linear() {
+    // The R2.2 suffix strip once rescanned the text per suffix, and the R6.7 tight dash rendered
+    // the whole prefix per dash: both quadratic (seconds on these inputs in an optimized build).
+    // The R8.3 credit cuts are here because the other ports had the same shape of bug there.
+    fn timed(input: &str, options: &ParseOptions) -> trackparse::ParsedTrack {
+        let start = Instant::now();
+        let track = parse_with(input, options);
+        assert!(start.elapsed() < Duration::from_secs(2), "{:?}", start.elapsed());
+        track
+    }
+    let auto = ParseOptions::new();
+
+    let suffixes = timed(&format!("x{}", " - Topic".repeat(20_000)), &auto);
+    assert_eq!(suffixes.title, "x");
+    assert_eq!(suffixes.junk.len(), 20_000);
+
+    let cuts = timed(&format!("t{}", " feat. a prod. b".repeat(4_000)), &auto);
+    assert_eq!(cuts.title, "t");
+    assert_eq!(cuts.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+    assert!(timed(&format!("t{}", " feat. (zz)".repeat(8_000)), &auto).artists.is_empty());
+
+    let dedup = timed(&format!("{}a - t", "a, ".repeat(16_000)), &auto);
+    assert_eq!(dedup.artists.len(), 1);
+
+    let known = ParseOptions::new().mode(ModeOption::Youtube).known_artists(["zz"]);
+    let dash = timed(&format!("x{}", "-ab".repeat(8_000)), &known);
+    assert_eq!(dash.title, "ab");
+    assert!(dash.warnings.contains(&trackparse::Warning::UnspacedDashSplit));
+}
+
+#[test]
 fn normalize_is_idempotent() {
     let mut rng = Rng(2);
     for case in 0..4000 {

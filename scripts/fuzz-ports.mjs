@@ -70,7 +70,7 @@ const TRICKY = [
   "Official Video", "Official Audio", "Lyrics", "HD", "4K", "Free Download", "OUT NOW", "ID",
   "​", " ", "　", "﻿", "é", "é", "𝄞", "�", "×", "／", ".mp3",
   ".flac", "2015", "(2015)", "[Explicit]", "(Clean)", "Topic", "VEVO", "Unknown Artist",
-  "Track 01", "Untitled", "a", "Ab", "x",
+  "Track 01", "Untitled", "a", "Ab", "x", " - Topic", " | SoundCloud", "-Ab",
 ];
 
 /** One random code point (never a surrogate), biased to the ranges the rules look at. */

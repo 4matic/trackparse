@@ -130,6 +130,35 @@ def test_1_repeated_trailing_junk_is_linear() -> None:
     assert elapsed < 1.0, elapsed
 
 
+def test_1_long_repeated_inputs_are_linear() -> None:
+    # Each of these once took time quadratic in its length: the R2.2 suffix strip rescanned the
+    # text per suffix, the R8.3 credit cuts rebuilt the title per cut, the R9.2 dedup filtered
+    # every entry per duplicate and the R6.7 tight dash rendered the whole prefix per dash.
+    # Linear code needs well under a second; the ceiling leaves room for a busy machine.
+    def timed(inp: str, **options: Any) -> ParsedTrack:
+        t0 = time.perf_counter()
+        track = parse(inp, **options)
+        elapsed = time.perf_counter() - t0
+        assert elapsed < 2.0, (inp[:24], elapsed)
+        return track
+
+    suffixes = timed("x" + " - Topic" * 8_000)
+    assert suffixes.title == "x"
+    assert len(suffixes.junk) == 8_000
+
+    cuts = timed("t" + " feat. a prod. b" * 4_000)
+    assert cuts.title == "t"
+    assert [(a.role, a.name) for a in cuts.artists] == [("featured", "a"), ("producer", "b")]
+    assert timed("t" + " feat. (zz)" * 8_000).artists == ()
+
+    dedup = timed("a, " * 16_000 + "a - t")
+    assert [a.name for a in dedup.artists] == ["a"]
+
+    dash = timed("x" + "-ab" * 8_000, mode="youtube", known_artists=["zz"])
+    assert dash.title == "ab"
+    assert "unspacedDashSplit" in dash.warnings
+
+
 @settings(max_examples=1000, deadline=None)
 @given(any_string)
 def test_2_normalize_idempotent(s: str) -> None:

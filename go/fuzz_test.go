@@ -138,11 +138,26 @@ func seedFrom(b []byte) uint64 {
 	return h.Sum64()
 }
 
+// longRepeatedSeeds are the shapes that were quadratic once (R2.2 suffixes, R8.3 credit cuts,
+// R9.2 duplicates, R6.7 tight dashes), short enough to mutate quickly.
+func longRepeatedSeeds() []string {
+	return []string{
+		"x" + strings.Repeat(" - Topic", 300),
+		"t" + strings.Repeat(" feat. a prod. b", 150),
+		"t" + strings.Repeat(" feat. (zz)", 200),
+		strings.Repeat("a, ", 800) + "a - t",
+		"x" + strings.Repeat("-ab", 800),
+	}
+}
+
 func FuzzParse(f *testing.F) {
 	for i, s := range seedInputs("parse", "format", "normalize", "parseArtists") {
 		f.Add(s, uint8(i))
 	}
 	for _, s := range trickyFragments {
+		f.Add(s, uint8(0))
+	}
+	for _, s := range longRepeatedSeeds() {
 		f.Add(s, uint8(0))
 	}
 	f.Fuzz(func(t *testing.T, s string, set uint8) {

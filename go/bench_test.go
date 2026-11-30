@@ -11,6 +11,7 @@ package trackparse
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,44 @@ func TestCeilingRepeatedTrailingJunk(t *testing.T) {
 	ceiling := 2 * time.Second * slowdown()
 	if d := bestOf3(func() { ParseWith(input, ParseOptions{Mode: ModeYouTube}) }); d > ceiling {
 		t.Errorf("%v (ceiling %v)", d, ceiling)
+	}
+}
+
+// TestCeilingLongRepeatedInputs holds the inputs that were quadratic once: the R2.2 suffix strip
+// rescanned the text per suffix (7 s here) and the R6.7 tight dash rendered the whole prefix per
+// dash (5 s). The R8.3 and R9.2 shapes are here because JS and Python had the same bug there.
+func TestCeilingLongRepeatedInputs(t *testing.T) {
+	ceiling := 2 * time.Second * slowdown()
+	timed := func(input string, o ParseOptions) Track {
+		track := ParseWith(input, o)
+		if d := bestOf3(func() { ParseWith(input, o) }); d > ceiling {
+			t.Errorf("%.24q: %v (ceiling %v)", input, d, ceiling)
+		}
+		return track
+	}
+	auto := ParseOptions{}
+
+	suffixes := timed("x"+strings.Repeat(" - Topic", 20000), auto)
+	if suffixes.Title != "x" || len(suffixes.Junk) != 20000 {
+		t.Errorf("suffixes: title %q, %d junk", suffixes.Title, len(suffixes.Junk))
+	}
+
+	cuts := timed("t"+strings.Repeat(" feat. a prod. b", 4000), auto)
+	if cuts.Title != "t" || len(cuts.Artists) != 2 {
+		t.Errorf("cuts: title %q, %d artists", cuts.Title, len(cuts.Artists))
+	}
+	if empty := timed("t"+strings.Repeat(" feat. (zz)", 8000), auto); len(empty.Artists) != 0 {
+		t.Errorf("empty credit lists: %d artists", len(empty.Artists))
+	}
+
+	if dedup := timed(strings.Repeat("a, ", 16000)+"a - t", auto); len(dedup.Artists) != 1 {
+		t.Errorf("dedup: %d artists", len(dedup.Artists))
+	}
+
+	known := ParseOptions{Mode: ModeYouTube, KnownArtists: []string{"zz"}}
+	dash := timed("x"+strings.Repeat("-ab", 8000), known)
+	if dash.Title != "ab" || !slices.Contains(dash.Warnings, WarningUnspacedDashSplit) {
+		t.Errorf("dash: title %q, warnings %v", dash.Title, dash.Warnings)
 	}
 }
 
