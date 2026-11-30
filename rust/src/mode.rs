@@ -9,7 +9,7 @@ use crate::scanner::{
 use crate::types::{Mode, Warning};
 use crate::words::{
     ascii_lower, at, before, chars, collapse_spaces, js_trim_chars, span_texts, split_words,
-    string, sub, tail, utf16_off, word_spans,
+    string, tail, utf16_len, word_spans,
 };
 
 #[derive(Debug, Clone)]
@@ -42,23 +42,31 @@ fn ascii_lower_chars(t: &[char]) -> Vec<char> {
 
 /// R2.2: strip trailing platform suffixes (longest first, repeatedly).
 fn strip_platform_suffixes(s: &[char], ctx: &Ctx<'_>, junk: &mut Vec<PositionedJunk>) -> Vec<char> {
+    // The text is lowercased and measured once and both copies are cut together, so thousands
+    // of repeated suffixes stay linear (R0.8). `u16` is the UTF-16 length of `text`: a suffix is
+    // ASCII (they must stay inside the BMP for this), so it is as long in UTF-16.
     let mut text = s.to_vec();
+    let mut lower = ascii_lower_chars(&text);
+    let suffixes: Vec<Vec<char>> =
+        ctx.t.platform_suffixes.iter().map(|s| chars(&ascii_lower(s))).collect();
+    let mut u16 = utf16_len(&text);
     let mut stripped = true;
     while stripped {
         stripped = false;
-        let lower = ascii_lower_chars(&text);
-        for suffix in &ctx.t.platform_suffixes {
-            let suffix_lower = chars(&ascii_lower(suffix));
-            if !lower.ends_with(&suffix_lower) {
+        for suffix_lower in &suffixes {
+            let sl = suffix_lower.len();
+            if sl == 0 || !lower.ends_with(suffix_lower) {
                 continue;
             }
-            let start = text.len() - suffix_lower.len().min(text.len());
+            let start = text.len().saturating_sub(sl);
+            u16 = u16.saturating_sub(sl);
             junk.push(PositionedJunk {
                 raw: string(tail(&text, start + 3)),
                 kind: "platform".to_string(),
-                pos: utf16_off(sub(&text, 0, start)) + 3,
+                pos: i64::try_from(u16).unwrap_or(i64::MAX).saturating_add(3),
             });
             text.truncate(start);
+            lower.truncate(start);
             stripped = true;
             break;
         }

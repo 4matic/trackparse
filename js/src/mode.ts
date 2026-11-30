@@ -36,21 +36,24 @@ export interface Prelude {
 
 /** R2.2: strip trailing platform suffixes (longest first, repeatedly). */
 function stripPlatformSuffixes(s: string, ctx: Ctx, junk: PositionedJunk[]): string {
-  let str = s;
+  // The text is lowercased once and only `end` moves left, so thousands of repeated suffixes
+  // stay linear (R0.8).
+  const lower = asciiLower(s);
+  const suffixes = ctx.t.platformSuffixes.map(asciiLower);
+  let end = s.length;
   let stripped = true;
   while (stripped) {
     stripped = false;
-    const lower = asciiLower(str);
-    for (const suffix of ctx.t.platformSuffixes) {
-      if (!lower.endsWith(asciiLower(suffix))) continue;
-      const start = str.length - suffix.length;
-      junk.push({ raw: str.slice(start + 3), kind: "platform", pos: start + 3 });
-      str = str.slice(0, start);
+    for (const suffix of suffixes) {
+      if (suffix.length === 0 || !lower.endsWith(suffix, end)) continue;
+      const start = end - suffix.length;
+      junk.push({ raw: s.slice(start + 3, end), kind: "platform", pos: start + 3 });
+      end = start;
       stripped = true;
       break;
     }
   }
-  return str;
+  return s.slice(0, end);
 }
 
 function extensionOf(s: string, ctx: Ctx): string | null {

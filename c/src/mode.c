@@ -42,20 +42,32 @@ TP_PRIVATE ptrdiff_t tp_last_rune_index(tp_runes t, tp_rune r) {
 /* stripPlatformSuffixes is R2.2: strip trailing platform suffixes (longest first, repeatedly). */
 TP_PRIVATE tp_runes tp_strip_platform_suffixes(tp_runes s, tp_ctx *c,
                                                tp_positioned_junk_vec *junk) {
+  /* The text is lowercased and measured once and both views are cut together, so thousands of
+   * repeated suffixes stay linear (R0.8). u16 is the UTF-16 length of text: a suffix is ASCII
+   * (they must stay inside the BMP for this), so it is as long in UTF-16. */
   tp_runes text = tp_runes_clone(s);
+  tp_runes lower = tp_ascii_lower_runes(text);
+  size_t nsuf = c->t->platform_suffixes.n;
+  tp_runes *suf = tp_alloc_array(nsuf, sizeof *suf);
+  for (size_t k = 0; k < nsuf; k++) {
+    suf[k] = tp_runes_of(tp_ascii_lower(c->t->platform_suffixes.p[k]));
+  }
+  ptrdiff_t u16 = (ptrdiff_t)tp_utf16_len(text);
   for (bool stripped = true; stripped;) {
     stripped = false;
-    tp_runes lower = tp_ascii_lower_runes(text);
-    for (size_t k = 0; k < c->t->platform_suffixes.n; k++) {
-      tp_runes suffix_lower = tp_runes_of(tp_ascii_lower(c->t->platform_suffixes.p[k]));
+    for (size_t k = 0; k < nsuf; k++) {
+      tp_runes suffix_lower = suf[k];
+      if (suffix_lower.n == 0 || suffix_lower.n > text.n) continue;
       if (!tp_has_rune_suffix(lower, suffix_lower)) continue;
       ptrdiff_t start = (ptrdiff_t)text.n - (ptrdiff_t)suffix_lower.n;
       tp_positioned_junk j;
       j.raw = tp_runes_str(tp_tail(text, start + 3));
       j.kind = TP_JUNK_KIND_PLATFORM;
-      j.pos = tp_utf16_len(tp_sub(text, 0, start)) + 3;
+      j.pos = u16 - (ptrdiff_t)suffix_lower.n + 3;
       tp_push(*junk, j);
       text = tp_sub(text, 0, start);
+      lower = tp_sub(lower, 0, start);
+      u16 -= (ptrdiff_t)suffix_lower.n;
       stripped = true;
       break;
     }
