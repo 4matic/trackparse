@@ -5,10 +5,12 @@
 TP_PRIVATE tp_engine *tp_engine_new(tp_resolved_options o) {
   tp_engine *e = tp_alloc(sizeof *e);
   ptrdiff_t max_len = 0;
-  e->known_keys = tp_known_keys_of(o.known_artists, &max_len);
+  ptrdiff_t key_max_len = 0;
+  e->known_keys = tp_known_keys_of(o.known_artists, &max_len, &key_max_len);
   e->opts = o;
   e->t = tp_tables_for(o.keywords);
   e->known_max_len = max_len;
+  e->known_key_max_len = key_max_len;
   return e;
 }
 
@@ -32,20 +34,27 @@ TP_PRIVATE tp_ctx *tp_engine_new_ctx(const tp_engine *e) {
   c->t = e->t;
   c->known_keys = &e->known_keys;
   c->known_max_len = e->known_max_len;
+  c->known_key_max_len = e->known_key_max_len;
   c->split_and = e->opts.split_and;
   return c;
 }
 
-/* knownKeysOf is the knownArtists part of a context: the dedup keys and the longest entry in
- * UTF-16 units. */
-TP_PRIVATE tp_word_set tp_known_keys_of(tp_strvec known, ptrdiff_t *max_len) {
+/* knownKeysOf is the knownArtists part of a context: the dedup keys, the longest entry in
+ * UTF-16 units and the longest key after R0.4. */
+TP_PRIVATE tp_word_set tp_known_keys_of(tp_strvec known, ptrdiff_t *max_len,
+                                        ptrdiff_t *key_max_len) {
   tp_word_set keys;
   memset(&keys, 0, sizeof keys);
   *max_len = 0;
+  *key_max_len = 0;
   for (size_t i = 0; i < known.n; i++) {
     tp_str key = tp_dedup_key(known.p[i]);
     ptrdiff_t n;
-    if (key.n != 0) tp_word_set_add(&keys, key);
+    if (key.n != 0) {
+      tp_word_set_add(&keys, key);
+      n = (ptrdiff_t)tp_runes_of(key).n;
+      if (n > *key_max_len) *key_max_len = n;
+    }
     n = tp_utf16_len_string(known.p[i]);
     if (n > *max_len) *max_len = n;
   }

@@ -3,9 +3,9 @@ import { type Classification, classify } from "./classify.js";
 import { type Ctx, isKnownArtist, warn } from "./context.js";
 import {
   concatSkel,
+  groupAt,
   hasGroup,
   PH,
-  renderSkel,
   type Segment,
   type Skel,
   sliceSkel,
@@ -272,11 +272,30 @@ function bySplit(s: Skel, ctx: Ctx): number {
 /** R6.7: `Jay-Z-Numb` → the chosen unspaced dash index. */
 function unspacedDash(s: Skel, ctx: Ctx): number {
   const t = s.text;
+  const known = ctx.knownKeys.size > 0;
+  // R0.8: the text before a candidate is rendered as the scan goes, not from the start for
+  // every dash. `solid` counts its UTF-16 units other than whitespace and U+0300–U+036F. Each
+  // of them leaves at least one unit in the R0.4 key (the text is NFC after R1, which this
+  // relies on), so a prefix with more of them than the longest known key is not a known artist
+  // and its key is not built.
+  let prefix = "";
+  let solid = 0;
+  let rendered = 0;
   let lastCandidate = -1;
   for (let i = 1; i < t.length - 1; i++) {
     if (t[i] !== "-" || isWhitespace(t[i - 1]) || isWhitespace(t[i + 1])) continue;
     if (!(t[i + 1] === '"' || isLetterAt(t, i + 1))) continue;
-    if (ctx.knownKeys.size > 0 && isKnownArtist(renderSkel(sliceSkel(s, 0, i)), ctx)) return i;
+    if (known) {
+      for (; rendered < i; rendered++) {
+        const raw = groupAt(s, rendered)?.raw ?? (t[rendered] as string);
+        prefix += raw;
+        for (let k = 0; k < raw.length; k++) {
+          const c = raw.charCodeAt(k);
+          if (!isWhitespace(raw[k]) && (c < 0x300 || c > 0x36f)) solid++;
+        }
+      }
+      if (solid <= ctx.knownKeyMaxLen && isKnownArtist(prefix, ctx)) return i;
+    }
     lastCandidate = i;
   }
   return lastCandidate;

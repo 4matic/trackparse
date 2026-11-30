@@ -343,25 +343,48 @@ TP_PRIVATE bool tp_unspaced_dash(tp_skel s, tp_ctx *c, ptrdiff_t *out) {
   ptrdiff_t last = 0;
   bool found = false;
   bool has_known = c->known_keys != NULL && c->known_keys->m.n > 0;
+  /* R0.8: the text before a candidate is rendered as the scan goes, not from the start for
+   * every dash. solid counts its code points other than whitespace and U+0300..U+036F. Each of
+   * them leaves at least one code point in the R0.4 key, so a prefix with more of them than
+   * the longest known key is not a known artist and its key is not built. */
+  tp_runevec prefix = {0};
+  ptrdiff_t solid = 0;
+  ptrdiff_t rendered = 0;
   for (ptrdiff_t i = 1; i + 1 < (ptrdiff_t)t.n; i++) {
     if (tp_at(t, i) != '-' || tp_is_whitespace(tp_before(t, i)) ||
         tp_is_whitespace(tp_at(t, i + 1))) {
       continue;
     }
     if (!(tp_at(t, i + 1) == '"' || tp_is_letter_at(t, i + 1))) continue;
-    if (has_known && tp_is_known_artist(tp_render_prefix(&s, i), c)) {
-      *out = i;
-      return true;
+    if (has_known) {
+      for (; rendered < i; rendered++) {
+        size_t from = prefix.n;
+        const tp_group *g = tp_group_at(&s, rendered);
+        if (g != NULL) {
+          tp_runes raw = tp_runes_of(g->raw);
+          for (size_t k = 0; k < raw.n; k++) tp_push(prefix, raw.p[k]);
+        } else {
+          tp_push(prefix, tp_at(t, rendered));
+        }
+        for (size_t k = from; k < prefix.n; k++) {
+          tp_rune ch = prefix.p[k];
+          if (!tp_is_whitespace(ch) && (ch < 0x300 || ch > 0x36f)) solid++;
+        }
+      }
+      if (solid <= c->known_key_max_len) {
+        /* The candidate's text and key are throwaway: give them back. */
+        tp_mark mark = tp_arena_mark();
+        bool is_known = tp_is_known_artist(tp_runes_str(tp_runevec_view(prefix)), c);
+        tp_arena_release(mark);
+        if (is_known) {
+          *out = i;
+          return true;
+        }
+      }
     }
     last = i;
     found = true;
   }
   if (found) *out = last;
   return found;
-}
-
-/* renderPrefix is the rendered text of s[:end]. */
-TP_PRIVATE tp_str tp_render_prefix(const tp_skel *s, ptrdiff_t end) {
-  tp_skel head = tp_slice_skel(s, 0, end);
-  return tp_render_skel(&head);
 }

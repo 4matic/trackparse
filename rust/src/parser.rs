@@ -50,6 +50,7 @@ pub(crate) struct Engine {
     tables: Arc<Tables>,
     known_keys: HashSet<String>,
     known_max_len: usize,
+    known_key_max_len: usize,
 }
 
 /// The R1, R2 and R4 stage of `run`, kept so the tracklist probe's work is not redone.
@@ -70,8 +71,8 @@ fn by_pos<T>(mut items: Vec<T>, pos: impl Fn(&T) -> i64) -> Vec<T> {
 impl Engine {
     pub(crate) fn new(options: Resolved) -> Engine {
         let tables = tables_for(options.keywords.as_ref());
-        let (known_keys, known_max_len) = known_keys(&options.known_artists);
-        Engine { options, tables, known_keys, known_max_len }
+        let (known_keys, known_max_len, known_key_max_len) = known_keys(&options.known_artists);
+        Engine { options, tables, known_keys, known_max_len, known_key_max_len }
     }
 
     /// The engine behind `parse` / `parse_artists` without options.
@@ -85,6 +86,7 @@ impl Engine {
             t: &self.tables,
             known_keys: &self.known_keys,
             known_max_len: self.known_max_len,
+            known_key_max_len: self.known_key_max_len,
             split_and: self.options.split_and,
             warnings: Vec::new(),
             list_seq: 0,

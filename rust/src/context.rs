@@ -12,17 +12,22 @@ pub(crate) struct Ctx<'a> {
     pub known_keys: &'a HashSet<String>,
     /// Longest knownArtists entry, in UTF-16 units (bounds the R7.3a search).
     pub known_max_len: usize,
+    /// Longest knownArtists dedup key (R0.4), in code points (bounds the R6.7 prefix scan).
+    pub known_key_max_len: usize,
     pub split_and: SplitAndMode,
     pub warnings: Vec<Warning>,
     /// Counter giving every split credit list an id (R7.6 joiner inheritance across R9.2).
     pub list_seq: usize,
 }
 
-/// The `knownArtists` part of a context, computed once per parser.
-pub(crate) fn known_keys(known: &[String]) -> (HashSet<String>, usize) {
-    let keys = known.iter().map(|k| dedup_key(k)).filter(|k| !k.is_empty()).collect();
+/// The `knownArtists` part of a context, computed once per parser: the dedup keys, the
+/// longest entry in UTF-16 units and the longest key in code points.
+pub(crate) fn known_keys(known: &[String]) -> (HashSet<String>, usize, usize) {
+    let keys: HashSet<String> =
+        known.iter().map(|k| dedup_key(k)).filter(|k| !k.is_empty()).collect();
     let max_len = known.iter().map(|k| k.encode_utf16().count()).max().unwrap_or(0);
-    (keys, max_len)
+    let key_max_len = keys.iter().map(|k| k.chars().count()).max().unwrap_or(0);
+    (keys, max_len, key_max_len)
 }
 
 pub(crate) fn warn(ctx: &mut Ctx<'_>, w: Warning) {

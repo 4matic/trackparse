@@ -10,7 +10,15 @@ from ._words import char_at, dedup_key, is_whitespace, utf16_len
 
 
 class Ctx:
-    __slots__ = ("known_keys", "known_max_len", "list_seq", "split_and", "t", "warnings")
+    __slots__ = (
+        "known_key_max_len",
+        "known_keys",
+        "known_max_len",
+        "list_seq",
+        "split_and",
+        "t",
+        "warnings",
+    )
 
     def __init__(self, t: Tables, options: Mapping[str, Any]) -> None:
         raw_known = options.get("known_artists")
@@ -23,6 +31,8 @@ class Ctx:
         )
         #: Longest known_artists entry in UTF-16 units, like the JS reference (bounds R7.3a).
         self.known_max_len: int = max((utf16_len(k) for k in known), default=0)
+        #: Longest known_artists dedup key (R0.4), in code points (bounds the R6.7 prefix scan).
+        self.known_key_max_len: int = max((len(k) for k in self.known_keys), default=0)
         split_and = options.get("split_and")
         self.split_and: Any = "auto" if split_and is None else split_and
         self.warnings: list[str] = []
