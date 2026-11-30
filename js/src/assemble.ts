@@ -16,15 +16,35 @@ interface Entry {
   alive: boolean;
 }
 
-/**
- * R7.6: `e` leaves its list. If it was the list's first remaining name, the next remaining name
- * of that list takes `joiner`.
- */
-function passJoiner(entries: readonly Entry[], e: Entry, joiner: string | null): void {
-  const members = entries.filter((x) => x.alive && x.list === e.list);
-  if (members[0] !== e) return;
-  const next = members[1];
-  if (next) next.a.joiner = joiner;
+/** Adds `x` to the min-heap `h`. */
+function heapPush(h: number[], x: number): void {
+  let i = h.length;
+  h.push(x);
+  while (i > 0) {
+    const parent = (i - 1) >> 1;
+    const v = h[parent] as number;
+    if (v <= x) break;
+    h[i] = v;
+    i = parent;
+  }
+  h[i] = x;
+}
+
+/** Removes the smallest value of the min-heap `h`. */
+function heapPop(h: number[]): void {
+  const x = h.pop() as number;
+  const n = h.length;
+  if (n === 0) return;
+  let i = 0;
+  for (;;) {
+    let child = 2 * i + 1;
+    if (child >= n) break;
+    if (child + 1 < n && (h[child + 1] as number) < (h[child] as number)) child++;
+    if ((h[child] as number) >= x) break;
+    h[i] = h[child] as number;
+    i = child;
+  }
+  h[i] = x;
 }
 
 /**
@@ -38,26 +58,55 @@ export function dedupArtists(credits: readonly (Credit | Artist)[]): Artist[] {
     list: "list" in c ? c.list : -1 - i,
     alive: true,
   }));
-  const index = new Map<string, Entry>();
-  for (const e of entries) {
+  // R0.8: each list keeps a min-heap of its entry indices, so "the first remaining name" costs
+  // a logarithm, not a pass over every entry. A heap may hold indices of names that died or
+  // moved to another list; they are dropped when they reach the top.
+  const heaps = new Map<number, number[]>();
+  const join = (list: number, x: number): void => {
+    let h = heaps.get(list);
+    if (!h) {
+      h = [];
+      heaps.set(list, h);
+    }
+    heapPush(h, x);
+  };
+  const member = (list: number, x: number): boolean => {
+    const e = entries[x] as Entry;
+    return e.alive && e.list === list;
+  };
+  // R7.6: entry `x` leaves its list. If it was the list's first remaining name, the next
+  // remaining name of that list takes `joiner`. The caller removes or re-adds `x` afterwards.
+  const passJoiner = (x: number, joiner: string | null): void => {
+    const list = (entries[x] as Entry).list;
+    const h = heaps.get(list) as number[];
+    while (h.length > 0 && !member(list, h[0] as number)) heapPop(h);
+    if (h[0] !== x) return;
+    while (h.length > 0 && (h[0] === x || !member(list, h[0] as number))) heapPop(h);
+    if (h.length > 0) (entries[h[0] as number] as Entry).a.joiner = joiner;
+  };
+  for (let i = 0; i < entries.length; i++) join((entries[i] as Entry).list, i);
+  const index = new Map<string, number>();
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i] as Entry;
     // R9.2: producers are a separate credit class, deduped only among themselves.
     const key = `${e.a.role === "producer" ? "p" : "c"}:${dedupKey(e.a.name)}`;
-    const kept = index.get(key);
-    if (!kept) {
-      index.set(key, e);
+    const keptAt = index.get(key);
+    if (keptAt === undefined) {
+      index.set(key, i);
       continue;
     }
+    const kept = entries[keptAt] as Entry;
     if (PRECEDENCE[e.a.role] > PRECEDENCE[kept.a.role]) {
-      passJoiner(entries, kept, kept.a.joiner);
+      passJoiner(keptAt, kept.a.joiner);
       kept.a.role = e.a.role;
       kept.a.joiner = e.a.joiner;
       kept.a.source = e.a.source;
       kept.list = e.list;
-      e.alive = false;
+      join(e.list, keptAt);
     } else {
-      passJoiner(entries, e, e.a.joiner);
-      e.alive = false;
+      passJoiner(i, e.a.joiner);
     }
+    e.alive = false;
   }
   return entries.filter((e) => e.alive).map((e) => e.a);
 }
