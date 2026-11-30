@@ -20,8 +20,8 @@ from ._scanner import (
     Segment,
     Skel,
     concat_skel,
+    group_at,
     has_group,
-    render_skel,
     slice_skel,
     split_at_spaced_dashes,
     start_pos,
@@ -263,6 +263,14 @@ def _by_split(s: Skel, ctx: Ctx) -> int:
 def _unspaced_dash(s: Skel, ctx: Ctx) -> int:
     """R6.7: ``Jay-Z-Numb`` → the chosen unspaced dash index."""
     t = s.text
+    known = bool(ctx.known_keys)
+    # R0.8: the text before a candidate is rendered as the scan goes, not from the start for
+    # every dash. ``solid`` counts its code points other than whitespace and U+0300–U+036F.
+    # Each of them leaves at least one code point in the R0.4 key, so a prefix with more of
+    # them than the longest known key is not a known artist and its key is not built.
+    prefix: list[str] = []
+    solid = 0
+    rendered = 0
     last_candidate = -1
     for i in range(1, len(t) - 1):
         if t[i] != "-" or is_whitespace(t[i - 1]) or is_whitespace(t[i + 1]):
@@ -270,7 +278,16 @@ def _unspaced_dash(s: Skel, ctx: Ctx) -> int:
         nxt = char_at(t, i + 1)
         if not (nxt == '"' or is_letter(nxt)):
             continue
-        if ctx.known_keys and is_known_artist(render_skel(slice_skel(s, 0, i)), ctx):
-            return i
+        if known:
+            while rendered < i:
+                g = group_at(s, rendered)
+                raw = t[rendered] if g is None else g.raw
+                prefix.append(raw)
+                for ch in raw:
+                    if not (is_whitespace(ch) or "\u0300" <= ch <= "\u036f"):
+                        solid += 1
+                rendered += 1
+            if solid <= ctx.known_key_max_len and is_known_artist("".join(prefix), ctx):
+                return i
         last_candidate = i
     return last_candidate

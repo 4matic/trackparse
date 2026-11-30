@@ -3,7 +3,7 @@
 use crate::classify::{classify, Classification, Flag, Site, VersionDraft};
 use crate::context::{is_known_artist, warn, Ctx};
 use crate::scanner::{
-    concat_skel, has_group, render_skel, slice_from, slice_skel, split_at_spaced_dashes, start_pos,
+    concat_skel, group_at, has_group, slice_from, slice_skel, split_at_spaced_dashes, start_pos,
     trim_skel, Segment, Skel, PH,
 };
 use crate::types::{ArtistSource, Mode, VersionDelimiter, Warning};
@@ -271,9 +271,23 @@ fn by_split(s: &Skel, ctx: &Ctx<'_>) -> Option<usize> {
     None
 }
 
+/// R6.7: a code point that is neither whitespace nor a combining mark in U+0300–U+036F, so
+/// it leaves something in a dedup key (R0.4).
+fn is_solid(c: char) -> bool {
+    !is_whitespace(Some(c)) && !('\u{0300}'..='\u{036F}').contains(&c)
+}
+
 /// R6.7: `Jay-Z-Numb` → the chosen unspaced dash index.
 fn unspaced_dash(s: &Skel, ctx: &Ctx<'_>) -> Option<usize> {
     let t = &s.text;
+    let known = !ctx.known_keys.is_empty();
+    // R0.8: the text before a candidate is rendered as the scan goes, not from the start for
+    // every dash. `solid` counts its code points other than whitespace and U+0300–U+036F. Each
+    // of them leaves at least one code point in the R0.4 key, so a prefix with more of them
+    // than the longest known key is not a known artist and its key is not built.
+    let mut prefix = String::new();
+    let mut solid = 0usize;
+    let mut rendered = 0usize;
     let mut last_candidate = None;
     for i in 1..t.len().saturating_sub(1) {
         if at(t, i) != Some('-') || is_whitespace(before(t, i)) || is_whitespace(at(t, i + 1)) {
@@ -282,8 +296,19 @@ fn unspaced_dash(s: &Skel, ctx: &Ctx<'_>) -> Option<usize> {
         if !(at(t, i + 1) == Some('"') || is_letter_at(t, i + 1)) {
             continue;
         }
-        if !ctx.known_keys.is_empty() && is_known_artist(&render_skel(&slice_skel(s, 0, i)), ctx) {
-            return Some(i);
+        if known {
+            while rendered < i {
+                let from = prefix.len();
+                match group_at(s, rendered) {
+                    Some(g) => prefix.push_str(&g.raw),
+                    None => prefix.extend(at(t, rendered)),
+                }
+                solid += prefix.get(from..).unwrap_or("").chars().filter(|&c| is_solid(c)).count();
+                rendered += 1;
+            }
+            if solid <= ctx.known_key_max_len && is_known_artist(&prefix, ctx) {
+                return Some(i);
+            }
         }
         last_candidate = Some(i);
     }

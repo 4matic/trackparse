@@ -330,6 +330,13 @@ func bySplit(s skel, c *ctx) (int, bool) {
 // unspacedDash is R6.7: the chosen unspaced dash index ("Jay-Z-Numb").
 func unspacedDash(s skel, c *ctx) (int, bool) {
 	t := s.text
+	known := len(c.knownKeys) > 0
+	// R0.8: the text before a candidate is rendered as the scan goes, not from the start for
+	// every dash. solid counts its code points other than whitespace and U+0300–U+036F. Each
+	// of them leaves at least one byte in the R0.4 key, so a prefix with more of them than the
+	// longest known key is not a known artist and its key is not built.
+	var prefix []rune
+	solid, rendered := 0, 0
 	last, found := 0, false
 	for i := 1; i+1 < len(t); i++ {
 		if at(t, i) != '-' || isWhitespace(before(t, i)) || isWhitespace(at(t, i+1)) {
@@ -338,16 +345,25 @@ func unspacedDash(s skel, c *ctx) (int, bool) {
 		if !(at(t, i+1) == '"' || isLetterAt(t, i+1)) {
 			continue
 		}
-		if len(c.knownKeys) > 0 && isKnownArtist(renderPrefix(&s, i), c) {
-			return i, true
+		if known {
+			for ; rendered < i; rendered++ {
+				from := len(prefix)
+				if g := groupAt(&s, rendered); g != nil {
+					prefix = append(prefix, []rune(g.raw)...)
+				} else {
+					prefix = append(prefix, at(t, rendered))
+				}
+				for _, ch := range prefix[from:] {
+					if !isWhitespace(ch) && (ch < 0x300 || ch > 0x36f) {
+						solid++
+					}
+				}
+			}
+			if solid <= c.knownKeyMaxLen && isKnownArtist(string(prefix), c) {
+				return i, true
+			}
 		}
 		last, found = i, true
 	}
 	return last, found
-}
-
-// renderPrefix is the rendered text of s[:end].
-func renderPrefix(s *skel, end int) string {
-	head := sliceSkel(s, 0, end)
-	return renderSkel(&head)
 }

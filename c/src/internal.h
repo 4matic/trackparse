@@ -769,7 +769,8 @@ struct tp_engine {
   tp_resolved_options opts;
   const tp_tables *t;
   tp_word_set known_keys;
-  ptrdiff_t known_max_len; /* longest knownArtists entry, in UTF-16 units */
+  ptrdiff_t known_max_len;     /* longest knownArtists entry, in UTF-16 units */
+  ptrdiff_t known_key_max_len; /* longest knownArtists dedup key (R0.4), in code points */
 };
 
 /* ctx is the state of one parse. */
@@ -777,6 +778,7 @@ struct tp_ctx {
   const tp_tables *t;
   const tp_word_set *known_keys; /* the engine's */
   ptrdiff_t known_max_len;       /* UTF-16 units; bounds the R7.3a search */
+  ptrdiff_t known_key_max_len;   /* code points; bounds the R6.7 prefix scan */
   tp_split_and_mode split_and;
   tp_strvec warnings; /* tp_warning values, each once */
   ptrdiff_t list_seq; /* R7.6: the next credit list id (ids start at 0) */
@@ -789,8 +791,10 @@ TP_PRIVATE tp_engine *tp_engine_new(tp_resolved_options o);
 TP_PRIVATE const tp_engine *tp_shared_engine(void);
 /* newCtx is a fresh per-call context. */
 TP_PRIVATE tp_ctx *tp_engine_new_ctx(const tp_engine *e);
-/* knownKeysOf is the dedup keys of known and the longest entry in UTF-16 units (*max_len). */
-TP_PRIVATE tp_word_set tp_known_keys_of(tp_strvec known, ptrdiff_t *max_len);
+/* knownKeysOf is the dedup keys of known, the longest entry in UTF-16 units (*max_len) and
+ * the longest key after R0.4 (*key_max_len). */
+TP_PRIVATE tp_word_set tp_known_keys_of(tp_strvec known, ptrdiff_t *max_len,
+                                        ptrdiff_t *key_max_len);
 /* warn adds w once. */
 TP_PRIVATE void tp_ctx_warn(tp_ctx *c, tp_warning w);
 /* matchKnownAt is R7.3a: the length (code points) of the longest knownArtists entry matching
@@ -1348,8 +1352,6 @@ TP_PRIVATE bool tp_quoted_title(tp_skel s, tp_split_parts *out);
 TP_PRIVATE bool tp_by_split(tp_skel s, tp_ctx *c, ptrdiff_t *out);
 /* unspacedDash is R6.7: the chosen unspaced dash index ("Jay-Z-Numb"). */
 TP_PRIVATE bool tp_unspaced_dash(tp_skel s, tp_ctx *c, ptrdiff_t *out);
-/* renderPrefix is the rendered text of s[:end]. */
-TP_PRIVATE tp_str tp_render_prefix(const tp_skel *s, ptrdiff_t end);
 
 /* ============================================================================================ */
 /* artists.go: R7.1, R7.2 (the list splitting is credits.go)                                    */

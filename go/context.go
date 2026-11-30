@@ -14,12 +14,21 @@ type engine struct {
 	knownKeys wordSet
 	// knownMaxLen is the longest knownArtists entry, in UTF-16 units.
 	knownMaxLen int
+	// knownKeyMaxLen is the longest knownArtists dedup key (R0.4), in bytes (bounds the R6.7
+	// prefix scan).
+	knownKeyMaxLen int
 }
 
 // newEngine builds the tables and known keys for o.
 func newEngine(o resolvedOptions) *engine {
-	keys, maxLen := knownKeysOf(o.knownArtists)
-	return &engine{opts: o, t: tablesFor(o.keywords), knownKeys: keys, knownMaxLen: maxLen}
+	keys, maxLen, keyMaxLen := knownKeysOf(o.knownArtists)
+	return &engine{
+		opts:           o,
+		t:              tablesFor(o.keywords),
+		knownKeys:      keys,
+		knownMaxLen:    maxLen,
+		knownKeyMaxLen: keyMaxLen,
+	}
 }
 
 // sharedEngine is the engine behind Parse and ParseArtists without options.
@@ -31,31 +40,43 @@ type ctx struct {
 	knownKeys wordSet
 	// knownMaxLen is the longest knownArtists entry, in UTF-16 units (bounds the R7.3a search).
 	knownMaxLen int
-	splitAnd    splitAndMode
-	warnings    []Warning
+	// knownKeyMaxLen is the longest knownArtists dedup key (R0.4), in bytes (bounds the R6.7
+	// prefix scan).
+	knownKeyMaxLen int
+	splitAnd       splitAndMode
+	warnings       []Warning
 	// listSeq gives every split credit list an id (R7.6 joiner inheritance across R9.2).
 	listSeq int
 }
 
 // newCtx is a fresh per-call context.
 func (e *engine) newCtx() *ctx {
-	return &ctx{t: e.t, knownKeys: e.knownKeys, knownMaxLen: e.knownMaxLen, splitAnd: e.opts.splitAnd}
+	return &ctx{
+		t:              e.t,
+		knownKeys:      e.knownKeys,
+		knownMaxLen:    e.knownMaxLen,
+		knownKeyMaxLen: e.knownKeyMaxLen,
+		splitAnd:       e.opts.splitAnd,
+	}
 }
 
-// knownKeysOf is the knownArtists part of a context: the dedup keys and the longest entry in
-// UTF-16 units.
-func knownKeysOf(known []string) (wordSet, int) {
+// knownKeysOf is the knownArtists part of a context: the dedup keys, the longest entry in
+// UTF-16 units and the longest key in bytes.
+func knownKeysOf(known []string) (wordSet, int, int) {
 	keys := wordSet{}
-	maxLen := 0
+	maxLen, keyMaxLen := 0, 0
 	for _, k := range known {
 		if key := dedupKey(k); key != "" {
 			keys[key] = struct{}{}
+			if len(key) > keyMaxLen {
+				keyMaxLen = len(key)
+			}
 		}
 		if n := utf16LenString(k); n > maxLen {
 			maxLen = n
 		}
 	}
-	return keys, maxLen
+	return keys, maxLen, keyMaxLen
 }
 
 // warn adds w once.
