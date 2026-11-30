@@ -134,11 +134,6 @@ def concat_skel(a: Skel, b: Skel) -> Skel:
     return Skel(a.text + b.text, a.pos + b.pos, a.groups)
 
 
-def cut_skel(s: Skel, start: int, end: int) -> Skel:
-    """Remove the code points in [start, end)."""
-    return concat_skel(slice_skel(s, 0, start), slice_skel(s, end))
-
-
 def group_at(s: Skel, index: int) -> Optional[Group]:
     """The group behind the placeholder at ``index``, if it is one."""
     if char_at(s.text, index) != PH:

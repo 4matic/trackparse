@@ -162,7 +162,8 @@ func extractUnbracketedCredits(input skel, out *extracted, c *ctx) skel {
 	if len(markers) == 0 {
 		return input
 	}
-	// indexOf(PH, from) for every from, computed once so many markers stay linear (R0.8).
+	// R0.8: both lookups below are tables built once, so thousands of markers stay linear.
+	// nextGroup[k] is the first placeholder at or after k, or n.
 	n := len(input.text)
 	nextGroup := make([]int, n+1)
 	nextGroup[n] = n
@@ -179,18 +180,23 @@ func extractUnbracketedCredits(input skel, out *extracted, c *ctx) skel {
 		}
 		return n
 	}
+	// nextOther[k] is the first marker after k of the other kind, or len(markers). Markers are
+	// in text order and do not overlap, so every later marker starts after this one ends.
+	nextOther := make([]int, len(markers))
+	for k := len(markers) - 1; k >= 0; k-- {
+		if k+1 < len(markers) && markers[k+1].role == markers[k].role {
+			nextOther[k] = nextOther[k+1]
+		} else {
+			nextOther[k] = k + 1
+		}
+	}
 	type cut struct{ start, end int }
 	var cuts []cut
 	for i := 0; i < len(markers); {
 		hit := markers[i]
 		listEnd := nextGroupAt(hit.end)
-		for _, m := range markers[i+1:] {
-			if m.role != hit.role && m.start >= hit.end {
-				if m.start < listEnd {
-					listEnd = m.start
-				}
-				break
-			}
+		if o := nextOther[i]; o < len(markers) && markers[o].start < listEnd {
+			listEnd = markers[o].start
 		}
 		part := sliceSkel(&input, hit.end, listEnd)
 		list := trimSkel(&part)
