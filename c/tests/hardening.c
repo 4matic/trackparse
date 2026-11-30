@@ -681,6 +681,16 @@ static tp_strvec all_modes_plus(void) {
 /* Invariants 1, 2, 4 and 5 on any string: every single-track function in every mode, with the
  * string as its own options, returns; Parser and the one-shot functions agree; normalize is
  * idempotent. */
+/* s when it has at most 256 code points (counted by UTF-8 lead bytes), else the empty string,
+ * which the option ignores. A known artist as long as a long input makes the R7.3a search slow
+ * (a known gap, AGENTS.md "Known gaps": seconds to minutes on 4,000 characters of commas), and
+ * the fuzzer would stall on a speed the gap already documents. */
+static tp_str known_self(tp_str s) {
+  size_t runes = 0;
+  for (size_t i = 0; i < s.n; i++) runes += ((unsigned char)s.p[i] & 0xC0) != 0x80;
+  return runes > 256 ? TP_EMPTY : s;
+}
+
 void hz_check_track_totality(tp_str s) {
   static const tp_str feats[] = {HZ_S(""),      HZ_S("source"), HZ_S("artist"),
                                  HZ_S("title"), HZ_S("omit"),   HZ_S("nope")};
@@ -707,7 +717,7 @@ void hz_check_track_totality(tp_str s) {
     memset(&o, 0, sizeof o);
     o.mode = modes.p[m];
     o.uploader = s;
-    tp_push(o.known_artists, s);
+    tp_push(o.known_artists, known_self(s));
     tp_push(o.known_artists, S("a"));
     tp_push(o.known_artists, TP_EMPTY);
     o.split_and = TP_SPLIT_AND_ALWAYS;
@@ -768,6 +778,7 @@ void hz_check_public(tp_str s) {
   tp_track it = tp_api_parse(s);
   tp_parse_options o;
   tp_format_options ifo;
+  tp_str known;
   if (t == NULL) hz_fail("trackparse_parse(%s) returned NULL", hz_q(s));
   same("trackparse_parse", s, own(trackparse_track_to_json(t), "to_json", s), full_json(&it));
   same("trackparse_format", s, own(trackparse_format(t), "format", s), tp_api_format(&it));
@@ -810,10 +821,11 @@ void hz_check_public(tp_str s) {
        tp_api_normalize(s));
 
   /* Parse options: the string as uploader and known artist, in youtube mode. */
+  known = known_self(s);
   po = trackparse_parse_options_new();
   if (po == NULL || !trackparse_parse_options_set_mode(po, TRACKPARSE_MODE_YOUTUBE) ||
       !trackparse_parse_options_set_uploader(po, nz(s), s.n) ||
-      !trackparse_parse_options_add_known_artist(po, nz(s), s.n) ||
+      !trackparse_parse_options_add_known_artist(po, nz(known), known.n) ||
       !trackparse_parse_options_set_split_and(po, TRACKPARSE_SPLIT_AND_ALWAYS) ||
       !trackparse_parse_options_add_feat_marker(po, "with", TRACKPARSE_NUL_TERMINATED)) {
     hz_fail("parse options: out of memory");
@@ -821,7 +833,7 @@ void hz_check_public(tp_str s) {
   memset(&o, 0, sizeof o);
   o.mode = TP_MODE_YOUTUBE;
   o.uploader = s;
-  tp_push(o.known_artists, s);
+  tp_push(o.known_artists, known);
   o.split_and = TP_SPLIT_AND_ALWAYS;
   tp_push(o.keywords.feat_markers, S("with"));
   it = tp_api_parse_with(s, &o);
@@ -1338,7 +1350,9 @@ static bool intvec_eq(tp_intvec a, tp_intvec b) {
 }
 
 /* R13.11 invariant 4: shift(+s) then shift(-s) restores the text, unless a time was clamped or
- * upgraded or its digit count grew (R13.9.7). Reports whether the round trip was checked. */
+ * upgraded or its digit count changed in either shift (R13.9.7): the long-minute style writes
+ * `062:30` + 2684 as `107:14`, and the way back as `62:30`. Reports whether the round trip was
+ * checked. */
 bool hz_check_shift_round_trip(tp_str text, hz_rng *r) {
   static const tp_str lossy[] = {HZ_S("time-clamped"), HZ_S("style-upgraded"),
                                  HZ_S("edit-invalid")};
@@ -1347,6 +1361,7 @@ bool hz_check_shift_round_trip(tp_str text, hz_rng *r) {
   int64_t from;
   bool use_from;
   tp_edit_result up, down;
+  tp_intvec before;
   text = tp_sanitize(text);
   s = (double)(1 + hz_below(r, 5000));
   n = parse_list(text).entries.n;
@@ -1354,8 +1369,9 @@ bool hz_check_shift_round_trip(tp_str text, hz_rng *r) {
   use_from = hz_chance(r, 50) && (size_t)from <= n;
   up = apply1(text, use_from ? tp_edit_shift_from(s, from) : tp_edit_shift(s));
   down = apply1(up.text, use_from ? tp_edit_shift_from(-s, from) : tp_edit_shift(-s));
+  before = time_widths(text);
   if (warned(&up, lossy, TP_COUNT(lossy)) || warned(&down, lossy, TP_COUNT(lossy)) ||
-      !intvec_eq(time_widths(up.text), time_widths(text))) {
+      !intvec_eq(time_widths(up.text), before) || !intvec_eq(time_widths(down.text), before)) {
     return false;
   }
   if (!tp_str_eq(down.text, text)) {

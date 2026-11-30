@@ -339,8 +339,11 @@ def test_shift_round_trip(text: str, s: int, frm: Optional[int]) -> None:
     def widths(t: str) -> list[Optional[int]]:
         return [None if e.time is None else len(e.time.raw) for e in parse_tracklist(t).entries]
 
-    grew = widths(up.text) != widths(text)
-    if not lossy and not grew:
+    # A time whose digit count changed in either shift is outside the round trip (R13.9.7): the
+    # long-minute style writes `062:30` + 2684 as `107:14`, and the way back as `62:30`.
+    before = widths(text)
+    changed = widths(up.text) != before or widths(down.text) != before
+    if not lossy and not changed:
         assert down.text == text
 
 

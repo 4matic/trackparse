@@ -369,11 +369,15 @@ describe("R13.11 tracklist invariants", () => {
             (w) => w.code === "time-clamped" || w.code === "style-upgraded",
           );
           // Widths are minimum widths (R13.9.2): `0:00` + 600 s is `10:00`, whose style then has
-          // two minute digits, so the way back writes `00:00`. A time whose digit count grew is
-          // outside the round trip (R13.9.7), like clamps and upgrades.
+          // two minute digits, so the way back writes `00:00`. A time whose digit count changed
+          // in either shift is outside the round trip (R13.9.7), like clamps and upgrades: the
+          // long-minute style writes `062:30` + 2684 as `107:14`, and the way back as `62:30`.
           const widths = (t: string) => parseTracklist(t).entries.map((e) => e.time?.raw.length);
-          const grew = widths(up.text).some((w, i) => w !== widths(text)[i]);
-          if (!lossy && !grew) expect(down.text).toBe(text);
+          const before = widths(text);
+          const changed = [up.text, down.text].some((t) =>
+            widths(t).some((w, i) => w !== before[i]),
+          );
+          if (!lossy && !changed) expect(down.text).toBe(text);
         },
       ),
     );
