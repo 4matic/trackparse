@@ -784,7 +784,10 @@ with the count.
   the i7-4770S under load: C 2.3 to 4.1 s (Release, 5 MB peak memory), Rust 1.9 s, Go 4.2 s,
   JS 5.3 to 7.2 s, all with the same output. Half the input halves the time. (C peaked at 1 GB
   here until `tp_match_known_at` gave each candidate key back with `tp_arena_mark` /
-  `tp_arena_release`.)
+  `tp_arena_release`.) The fuzz targets met it too: with the input as its own known artist, 3,890
+  characters of commas took minutes in Go's `FuzzParse`. So the totality checks pass the input as
+  a known artist only up to 256 code points (`knownSelf` in `go/properties_test.go`, `known_self`
+  in `c/tests/hardening.c`); a faster search would let them drop that limit.
 - `format(track, { feat: "nope" })` drops the featured artists in JS and Python (and in Go, which
   matches JS: `FormatOptions{Feat: "nope"}`, and in C's JSON door, which matches JS too) instead of
   falling back to the default, unlike other bad options. The typed C setter takes an enum, so a

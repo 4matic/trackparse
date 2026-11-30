@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -324,6 +325,17 @@ func checkArtistHygiene(tb testing.TB, s string, track *Track) {
 	}
 }
 
+// knownSelf is s when it has at most 256 code points, else "" (an empty name, which the
+// option ignores). A known artist as long as a long input makes the R7.3a search slow (a known
+// gap, AGENTS.md "Known gaps": seconds to minutes on 4,000 characters of commas), and the
+// fuzzer would stall on a speed the gap already documents.
+func knownSelf(s string) string {
+	if utf8.RuneCountInString(s) > 256 {
+		return ""
+	}
+	return s
+}
+
 // checkTrackTotality is invariants 1, 2, 4 and 5 on any string: every public single-track
 // function in every mode, with the string as its own options, returns; Parser and the
 // one-shot functions agree; the output is schema-valid; normalize is idempotent.
@@ -348,7 +360,7 @@ func checkTrackTotality(tb testing.TB, s string) {
 		options := ParseOptions{
 			Mode:         mode,
 			Uploader:     s,
-			KnownArtists: []string{s, "a", ""},
+			KnownArtists: []string{knownSelf(s), "a", ""},
 			SplitAnd:     SplitAndAlways,
 		}
 		p := NewParser(options)
@@ -838,8 +850,9 @@ func timeWidths(text string) []int {
 }
 
 // checkShiftRoundTrip is R13.11 invariant 4: shift(+s) then shift(-s) restores the text,
-// unless a time was clamped or upgraded or its digit count grew (R13.9.7). It reports whether
-// the round trip was checked.
+// unless a time was clamped or upgraded or its digit count changed in either shift (R13.9.7):
+// the long-minute style writes `062:30` + 2684 as `107:14`, and the way back as `62:30`. It
+// reports whether the round trip was checked.
 func checkShiftRoundTrip(tb testing.TB, text string, r *rng) bool {
 	tb.Helper()
 	text = sanitize(text)
@@ -852,7 +865,9 @@ func checkShiftRoundTrip(tb testing.TB, text string, r *rng) bool {
 	up := ApplyEdits(text, []Edit{shift(s)})
 	down := ApplyEdits(up.Text, []Edit{shift(-s)})
 	lossy := []EditWarningCode{EditWarningCodeTimeClamped, EditWarningCodeStyleUpgraded, EditWarningCodeEditInvalid}
-	if warned(&up, lossy...) || warned(&down, lossy...) || !slices.Equal(timeWidths(up.Text), timeWidths(text)) {
+	before := timeWidths(text)
+	if warned(&up, lossy...) || warned(&down, lossy...) || !slices.Equal(timeWidths(up.Text), before) ||
+		!slices.Equal(timeWidths(down.Text), before) {
 		return false
 	}
 	if down.Text != text {

@@ -399,9 +399,15 @@ fn shift_round_trip_restores_the_text() {
         let up = apply_edits(&text, &[shift(s, from)]);
         let down = apply_edits(&up.text, &[shift(-s, from)]);
         // Widths are minimum widths (R13.9.2): `0:00` + 600 s is `10:00`, whose style then has two
-        // minute digits, so the way back writes `00:00`. A time whose digit count grew is outside
-        // the round trip (R13.9.7), like clamps and upgrades.
-        if warned(&up, &lossy) || warned(&down, &lossy) || widths(&up.text) != widths(&text) {
+        // minute digits, so the way back writes `00:00`. A time whose digit count changed in
+        // either shift is outside the round trip (R13.9.7), like clamps and upgrades: the
+        // long-minute style writes `062:30` + 2684 as `107:14`, and the way back as `62:30`.
+        let before = widths(&text);
+        if warned(&up, &lossy)
+            || warned(&down, &lossy)
+            || widths(&up.text) != before
+            || widths(&down.text) != before
+        {
             continue;
         }
         checked += 1;
