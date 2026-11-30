@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.2](https://github.com/4matic/trackparse/compare/c-v0.8.1...c-v0.8.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* cutting unbracketed credits is linear in the number of markers (R8.3) ([28b8b99](https://github.com/4matic/trackparse/commit/28b8b99152f0457c9b7deff36d9ffd92b0cff101))
+* stripping platform suffixes is linear in the input length (R2.2) ([6acce29](https://github.com/4matic/trackparse/commit/6acce2961cc2aaaaf40e19224a3d7443cf20bb90))
+* the tight-dash scan with knownArtists is linear for short names (R6.7) ([53541d5](https://github.com/4matic/trackparse/commit/53541d5406abe95d048e82e678f0663b4979ed86))
+
 ## [0.8.1](https://github.com/4matic/trackparse/compare/c-v0.8.0...c-v0.8.1) (2026-11-15)
 
 
