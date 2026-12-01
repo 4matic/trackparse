@@ -5,7 +5,8 @@ description: The parsing pipeline, why it has no regex lookaround, and how track
 
 trackparse is a fixed pipeline of small hand-written scanners. There are no regexes with lookaround
 or backreferences, so nothing backtracks. A 10,000-code-point input takes at most tens of
-milliseconds in JavaScript, Rust, Go and C, and well under a second in Python. The same design
+milliseconds in JavaScript, Rust, Go and C, and well under a second in Python (a very long
+[`knownArtists`](/trackparse/reference/parse/) name is slower). The same design
 is what lets the JavaScript, Python, Rust, Go and C packages give the same output:
 each step is a short function that reads the same way in all five languages.
 

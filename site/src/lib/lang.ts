@@ -14,17 +14,10 @@ const KEY = "starlight-synced-tabs__lang";
 export const LANG_LABEL: Record<Lang, string> = { js: "JavaScript", py: "Python", rs: "Rust", go: "Go", c: "C" };
 
 /**
- * The C library's version. All packages share one version (release-please bumps js/package.json
- * with the rest), and the first C release with files is 0.7.1, so an older version means "not yet".
+ * The C release tarball. All packages share one version: release-please bumps js/package.json
+ * with the rest, so this follows each release on its own.
  */
-const [MAJOR, MINOR, PATCH] = version.split(".").map(Number);
-/**
- * Whether a C release exists. Before 0.7.1 the tarball URL below answers 404: the install switch
- * and the playground say so. The release PR bumps js/package.json, so the note goes away with it.
- */
-export const C_RELEASED = MAJOR > 0 || MINOR > 7 || (MINOR === 7 && PATCH >= 1);
-const C_VERSION = C_RELEASED ? version : "0.7.1";
-const C_TARBALL = `https://github.com/4matic/trackparse/releases/download/c-v${C_VERSION}/trackparse-c-${C_VERSION}.tar.gz`;
+const C_TARBALL = `https://github.com/4matic/trackparse/releases/download/c-v${version}/trackparse-c-${version}.tar.gz`;
 
 /** The CMake lines that fetch and link the C library (the install switch shows them for C). */
 export const C_FETCHCONTENT = [

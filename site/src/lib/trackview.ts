@@ -42,11 +42,11 @@ export function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** Cut `input` into segments coloured by the field each piece of text ended up in. */
+/** Cut `input` into segments colored by the field each piece of text ended up in. */
 export function highlight(input: string, track: ParsedTrack): Segment[] {
   const owner: (Kind | null)[] = new Array(input.length).fill(null);
 
-  // parse() drops zero-width characters and NFC-normalises (R1), so search a folded copy of the
+  // parse() drops zero-width characters and NFC-normalizes (R1), so search a folded copy of the
   // input and map each hit back to the original UTF-16 positions.
   const at: number[] = [];
   let plain = "";
@@ -280,7 +280,7 @@ export function fieldsHtml(t: ParsedTrack, base?: string): string {
     .join("")}</dl>`;
 }
 
-/** JSON colouring for the output panel, in the site's code colours (custom.css --tp-syn-*). */
+/** JSON coloring for the output panel, in the site's code colors (custom.css --tp-syn-*). */
 export function jsonHtml(value: unknown): string {
   const json = JSON.stringify(value, null, 2);
   return escapeHtml(json).replace(
