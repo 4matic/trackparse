@@ -440,7 +440,7 @@ const listExamples: { label: string; title: string; text: string }[] = [
   .pg-doc {
     font-size: 0.78rem;
   }
-  /* Option names and column heads link to their reference rows: the label colour, a quiet
+  /* Option names and column heads link to their reference rows: the label color, a quiet
      dotted rule, the accent on hover. */
   .pg-opt,
   .tl-table th a,
@@ -697,7 +697,7 @@ const listExamples: { label: string; title: string; text: string }[] = [
   import { format, parse, type ParseOptions } from "trackparse";
   import { applyEdits, parseTracklist, type Edit, type Tracklist, type TracklistEntry, type TracklistOptions } from "trackparse/tracklist";
   import { icon } from "../lib/icons";
-  import { C_RELEASED, getLang, PACKAGE, setLang, type Lang } from "../lib/lang";
+  import { getLang, PACKAGE, setLang, type Lang } from "../lib/lang";
   import { apiUrl, listCode, trackCode, type Snippet } from "../lib/codegen";
   import { chip, codeHtml, GUIDE, escapeHtml, fieldsHtml, highlight, jsonHtml, KIND_LABEL, roleKind, segmentsHtml, type Kind } from "../lib/trackview";
 
@@ -828,10 +828,8 @@ const listExamples: { label: string; title: string; text: string }[] = [
     for (const x of document.querySelectorAll<HTMLElement>("[data-lang]"))
       x.setAttribute("aria-pressed", String(x.dataset.lang === lang));
     const p = PACKAGE[lang];
-    // Before 0.7.1 there is no C release yet, so the FetchContent URL answers 404.
-    const pending = lang === "c" && !C_RELEASED ? " (from 0.7.1, not released yet)" : "";
     const html =
-      `<span>Install: <code>${escapeHtml(p.install)}</code>${pending}</span>` +
+      `<span>Install: <code>${escapeHtml(p.install)}</code></span>` +
       `<a href="${base}/start/getting-started/">Getting started</a>` +
       `<a href="${p.url}">${p.registry}</a>` +
       // The API docs: docs.rs for the crate, pkg.go.dev (the link above) for the module, the
