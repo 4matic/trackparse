@@ -746,7 +746,7 @@ Other programs were running, so the numbers vary by about 20% between runs:
 
 ## Versioning
 
-**Changelog:** [go/CHANGELOG.md](https://github.com/4matic/trackparse/blob/main/go/CHANGELOG.md)
+**Changelog:** [go/CHANGELOG.md](https://github.com/4matic/trackparse/blob/main/go/CHANGELOG.md) · [every package, release by release](https://4matic.github.io/trackparse/project/changelog/)
 
 The module version is the spec version ([`SpecVersion`](#specversion)). Releases are tagged
 `go/vX.Y.Z` in the repository, the tag form the Go toolchain expects for a module in a subfolder,

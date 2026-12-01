@@ -98,7 +98,7 @@ cmake --install build --prefix /usr/local
 This installs `libtrackparse`, both headers, a CMake package and a pkg-config file:
 
 ```cmake
-find_package(trackparse 0.7 CONFIG REQUIRED)
+find_package(trackparse 0.8 CONFIG REQUIRED)
 target_link_libraries(app PRIVATE trackparse::trackparse)
 ```
 
@@ -108,7 +108,7 @@ cc app.c $(pkg-config --cflags --libs trackparse) -o app
 
 Building from git needs Node (`scripts/amalgamate.mjs` writes the amalgamation); the release
 tarball does not. `-DTRACKPARSE_SHARED=ON` builds a shared library. While the version is 0.x its
-soname carries the minor version (`libtrackparse.so.0.7`): there is no ABI promise before 1.0.
+soname carries the minor version (`libtrackparse.so.0.8`): there is no ABI promise before 1.0.
 
 ## Quick start
 
@@ -841,17 +841,18 @@ kinds of input on the same machine.
 
 The Unicode facts the rules need (letters, uppercase letters, the lowercase mapping, and the NFC
 and NFD tables) are generated from Node 24, which has Unicode 17, and compiled into the library,
-as in the Go port. The C library, the JavaScript package and the Go module give the same bytes
-for any input. The Rust crate takes NFC from `unicode-normalization` (Unicode 18), so 32 newer
+as in the Go port. The C library and the Go module share those tables, and give the same bytes
+as the JavaScript package on every fixture input and in the random differential runs. The Rust crate takes NFC from `unicode-normalization` (Unicode 18), so 32 newer
 combining marks can come out in another order there
 ([what the Rust port taught](https://4matic.github.io/trackparse/project/ports/#what-the-rust-port-taught)).
 
 ## Versioning
 
-**Changelog:** [c/CHANGELOG.md](https://github.com/4matic/trackparse/blob/main/c/CHANGELOG.md) (written by the release that first ships the C library, 0.7.0)
+**Changelog:** [c/CHANGELOG.md](https://github.com/4matic/trackparse/blob/main/c/CHANGELOG.md) · [every package, release by release](https://4matic.github.io/trackparse/project/changelog/)
 
 The library version is the spec version. All five ports and the spec are released together and
-share one version number; C releases are tagged `c-vX.Y.Z`. While it is 0.x, a release that
+share one version number; C releases are tagged `c-vX.Y.Z`, and every release with its files is
+on [GitHub Releases](https://github.com/4matic/trackparse/releases). While it is 0.x, a release that
 changes the output for some input bumps the minor version, and a patch release only fixes bugs.
 The shared library makes no ABI promise before 1.0.
 
@@ -859,15 +860,17 @@ The shared library makes no ABI promise before 1.0.
 
 **Docs:** [Ports](https://4matic.github.io/trackparse/project/ports/)
 
+The same parser exists for JavaScript, Python, Rust and Go. All five implement one spec, pass the
+same fixtures, are released together under one version number, and return identical JSON for
+every fixture input. You can parse in one language and read the result in another.
+
 | Language | Package | Install | Docs |
 |---|---|---|---|
-| JavaScript / TypeScript | [trackparse on npm](https://www.npmjs.com/package/trackparse) | `npm install trackparse` | [README](https://github.com/4matic/trackparse/blob/main/js/README.md) · [API](https://4matic.github.io/trackparse/reference/parse/) |
-| Python | [trackparse on PyPI](https://pypi.org/project/trackparse/) | `pip install trackparse` | [README](https://github.com/4matic/trackparse/blob/main/python/README.md) · [API](https://4matic.github.io/trackparse/reference/parse/) |
-| Rust | [trackparse on crates.io](https://crates.io/crates/trackparse) | `cargo add trackparse` | [README](https://github.com/4matic/trackparse/blob/main/rust/README.md) · [API on docs.rs](https://docs.rs/trackparse) |
-| Go | [github.com/4matic/trackparse/go](https://pkg.go.dev/github.com/4matic/trackparse/go) | `go get github.com/4matic/trackparse/go` | [README](https://github.com/4matic/trackparse/blob/main/go/README.md) · [API on pkg.go.dev](https://pkg.go.dev/github.com/4matic/trackparse/go) |
-
-All of them implement one spec, pass the same fixtures and return identical JSON for every
-fixture input, so you can parse in one language and read the result in another.
+| JavaScript / TypeScript | [trackparse on npm](https://www.npmjs.com/package/trackparse) | `npm install trackparse` | [README](https://github.com/4matic/trackparse/blob/main/js/README.md) · [changelog](https://github.com/4matic/trackparse/blob/main/js/CHANGELOG.md) · [API](https://4matic.github.io/trackparse/reference/parse/) |
+| Python | [trackparse on PyPI](https://pypi.org/project/trackparse/) | `pip install trackparse` | [README](https://github.com/4matic/trackparse/blob/main/python/README.md) · [changelog](https://github.com/4matic/trackparse/blob/main/python/CHANGELOG.md) · [API](https://4matic.github.io/trackparse/reference/parse/) |
+| Rust | [trackparse on crates.io](https://crates.io/crates/trackparse) | `cargo add trackparse` | [README](https://github.com/4matic/trackparse/blob/main/rust/README.md) · [changelog](https://github.com/4matic/trackparse/blob/main/rust/CHANGELOG.md) · [API on docs.rs](https://docs.rs/trackparse) |
+| Go | [github.com/4matic/trackparse/go](https://pkg.go.dev/github.com/4matic/trackparse/go) | `go get github.com/4matic/trackparse/go` | [README](https://github.com/4matic/trackparse/blob/main/go/README.md) · [changelog](https://github.com/4matic/trackparse/blob/main/go/CHANGELOG.md) · [API on pkg.go.dev](https://pkg.go.dev/github.com/4matic/trackparse/go) |
+| C / C++ | [C library and C++ header](https://github.com/4matic/trackparse/blob/main/c/README.md) | CMake FetchContent from the [release tarball](https://github.com/4matic/trackparse/releases), or the amalgamation (from 0.7.1) | [README](https://github.com/4matic/trackparse/blob/main/c/README.md) · [changelog](https://github.com/4matic/trackparse/blob/main/c/CHANGELOG.md) · [header](https://github.com/4matic/trackparse/blob/main/c/include/trackparse.h) |
 
 ## Limitations
 
@@ -883,6 +886,20 @@ fixture input, so you can parse in one language and read the result in another.
   (`Earth, Wind & Fire`).
 - No package manager carries the library yet: use FetchContent, the amalgamation or an install
   from source.
+
+## Links
+
+- [Documentation](https://4matic.github.io/trackparse/), with every example in JavaScript, Python,
+  Rust, Go and C, and a [playground](https://4matic.github.io/trackparse/playground/) that runs the
+  parser in your browser
+- [The header, `trackparse.h`](https://github.com/4matic/trackparse/blob/main/c/include/trackparse.h),
+  with a doc comment on every declaration
+- [Spec](https://github.com/4matic/trackparse/blob/main/spec/SPEC.md) and its
+  [changelog](https://github.com/4matic/trackparse/blob/main/spec/CHANGELOG.md)
+- [Changelog](https://github.com/4matic/trackparse/blob/main/c/CHANGELOG.md)
+- [Project README](https://github.com/4matic/trackparse#readme)
+- [GitHub repository](https://github.com/4matic/trackparse)
+- [npm package](https://www.npmjs.com/package/trackparse) · [PyPI package](https://pypi.org/project/trackparse/) · [Rust crate](https://crates.io/crates/trackparse) · [Go module](https://pkg.go.dev/github.com/4matic/trackparse/go)
 
 ## License
 
