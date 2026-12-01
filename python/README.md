@@ -586,12 +586,12 @@ The package ships `py.typed` and passes `mypy --strict`.
 
 ## Versioning
 
-**Changelog:** [python/CHANGELOG.md](https://github.com/4matic/trackparse/blob/main/python/CHANGELOG.md)
+**Changelog:** [python/CHANGELOG.md](https://github.com/4matic/trackparse/blob/main/python/CHANGELOG.md) · [every package, release by release](https://4matic.github.io/trackparse/project/changelog/)
 
 The package version is the spec version ([`SPEC_VERSION`](#spec_version)); every release is on
 [PyPI](https://pypi.org/project/trackparse/). While it is 0.x, a release that changes
 the output for some input bumps the minor version, and a patch release only fixes bugs. If you
-store parsed results, pin the minor version (`trackparse~=0.6.0` stays on 0.6.x) and read the
+store parsed results, pin the minor version (`trackparse~=0.8.0` stays on 0.8.x) and read the
 changelog before moving up.
 
 ## Other languages

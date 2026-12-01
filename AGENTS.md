@@ -170,6 +170,7 @@ c/                        C11 library `libtrackparse` plus a header-only C++17 w
                           tp_str, runes, TP_VEC vectors, tp_buf, tp_map, tp_sort_stable, tp_once,
                           and the TP_PRIVATE / TP_PRIVATE_DATA linkage macros
   src/internal.h          every internal type and prototype, one section per Go file
+  src/digits.h, words.h, unicode.h  small internal headers shared by a few files
   src/PORTING.md          Go file to C file map and the translation rules (integer widths, nil and
                           empty, slices, maps, closures, names that deviate)
   src/*.c                 one file per go/*.go file, same rule IDs in comments: parser, normalize,
@@ -229,12 +230,17 @@ c/                        C11 library `libtrackparse` plus a header-only C++17 w
 site/                     documentation site + playground (Astro + Starlight, GitHub Pages)
   astro.config.mjs        base /trackparse, sidebar
   src/content/docs/       the pages (Markdown/MDX, JS + Python + Rust + Go + C tabs on every example);
-                          reference/spec.md is generated from spec/SPEC.md
+                          reference/spec.md is generated from spec/SPEC.md, project/changelog.md
+                          from the six CHANGELOG.md files (both git-ignored)
   src/components/         HeroDemo, Playground (runs js/ in the browser), Install (the install
                           switch), Features, Compare, Stats, SocialIcons
   src/lib/                trackview.ts (highlight + field rendering), icons.ts (Lucide SVG strings),
-                          lang.ts (one language choice for docs tabs, install switch, playground)
+                          lang.ts (one language choice for docs tabs, install switch, playground),
+                          codegen.ts (the playground's JS, Python, Rust, Go and C code panels)
   scripts/sync-spec.mjs   copies spec/SPEC.md into the docs at build time
+  scripts/sync-changelog.mjs  merges js/, python/, rust/, go/, c/ and spec/CHANGELOG.md into
+                          project/changelog.md at build time: one section per version, an entry
+                          listed by several packages once, "Synchronize versions" lines left out
 scripts/compare-ports.mjs every fixture through js/dist, the Python port, the Rust crate, the Go
                           module and the C library, diffs the full outputs (parseTracklist and
                           applyEdits included); --only=python, --only=rust, --only=go or --only=c
@@ -243,6 +249,12 @@ scripts/compare-ports.mjs every fixture through js/dist, the Python port, the Ru
 scripts/fuzz-ports.mjs    random differential run: single tracks and tracklists with edits through
                           all five ports (--n, --lists, --seed, --only=go|rust|python|c, --out)
 scripts/lib/ports.mjs     runners and the JSON diff shared by compare-ports and fuzz-ports
+scripts/numbers.mjs       the numbers the docs publish (fixture, test and version-type counts, gzip
+                          sizes), measured and compared with scripts/numbers.json; --write replaces
+                          the old values in every doc file (see the update-numbers skill)
+scripts/numbers.json      the values the docs were last written with (written by numbers.mjs)
+.claude/skills/           project skills for agents: update-numbers (what to do when a published
+                          number changes, and after a release)
 scripts/corpus-check.mjs  R13 against a private tracklist corpus (JSONL in spec/corpus/), via js/dist
 scripts/dump_py.py        Python side of compare-ports (JSONL in, to_dict() JSON out)
 .github/workflows/        js.yml (full suite on Node 22/24; compat: fixtures vs built dist on Node 18/20),
@@ -260,13 +272,15 @@ scripts/dump_py.py        Python side of compare-ports (JSONL in, to_dict() JSON
                           compare: C vs built JS on every fixture and 50,000 random tracks; fuzz:
                           each libFuzzer target, weekly and by hand),
                           spec.yml (fixture validation, generated/codegen drift, generator tests,
-                          js/python/rust/go/c/spec version link), release.yml (release-please + npm,
+                          the published counts with numbers.mjs, js/python/rust/go/c/spec version
+                          link), release.yml (release-please + npm,
                           PyPI and crates.io publish, Go tag checks through the module proxy, C
                           tarball and amalgamation on the GitHub Release),
                           pages.yml (build site/, deploy to GitHub Pages),
                           pr-title.yml (conventional PR titles)
 .github/release-notes/    optional hand-written highlights prepended to a GitHub Release
 release-please-config.json, .release-please-manifest.json   release automation (never hand-edit the manifest)
+CHANGELOG.md              index of the per-component changelogs (by hand; links the site's page)
 js/CHANGELOG.md, spec/CHANGELOG.md, python/CHANGELOG.md, rust/CHANGELOG.md, go/CHANGELOG.md,
 c/CHANGELOG.md            generated by release-please
 ```
@@ -368,6 +382,7 @@ Run from the repo root (pnpm workspace; Node ≥ 22 for development: pnpm 11 and
 | `pnpm gen:data` | Regenerate `js/src/data.generated.ts` from `spec/data` + `spec/VERSION` |
 | `pnpm gen:fixtures` | Regenerate `spec/fixtures/generated/*.json` |
 | `pnpm gen:check` | Fail if generated fixtures or JS codegen are stale |
+| `node scripts/numbers.mjs` | Measure the published numbers (counts, sizes) and fail if the docs were written with other values; `--write` updates the docs and `scripts/numbers.json` |
 
 Per package:
 
@@ -524,6 +539,7 @@ PR:
 | fixture counts, file counts, the size budget | `components/Stats.astro`, `index.mdx`, `start/introduction`, `project/testing`, `project/ports`, the root README "At a glance" and "How it's tested" |
 | a port, a command, CI or the release flow | `project/ports`, `project/contributing`, `project/testing` ("Run it yourself") |
 | `spec/SPEC.md` | nothing by hand: `reference/spec` is generated from it at build time |
+| a release | nothing by hand for the changelog: `project/changelog` is generated from the six `CHANGELOG.md` files at build time, and `pages.yml` rebuilds the site when one changes. The pinned C download URLs are by hand (see [Versioning and release](#versioning-and-release)) |
 
 **Every code example is in five languages.** There are no per-language pages. Each example on the
 site is five synced tabs, in the order JavaScript, Python, Rust, Go, C:
@@ -661,7 +677,7 @@ icons or gradients, data colours only for parsed output) are written at the top 
 
 **Check before pushing:** `pnpm docs:build` passes (it fails on broken MDX), and you looked at the
 changed pages with `pnpm docs`. Site-only commits (`docs(site)`, `fix(site)`, `feat(site)`) don't
-trigger a release; changes under `js/`, `python/` or `spec/` do, even `docs:` ones.
+trigger a release; changes under `js/`, `python/`, `rust/`, `go/`, `c/` or `spec/` do, even `docs:` ones.
 
 ### What the docs may and may not claim
 
@@ -679,7 +695,9 @@ Each of these was written wrong at least once and caught in review. Check them w
 | every suite checks "no word goes missing" | Only `rust/tests/properties.rs`, `go/properties_test.go` and `c/tests/test_properties.c` (the check is in `c/tests/hardening.c`) have that test today. |
 | "Neuropunk" on the site | "a private corpus of real podcast tracklists". Fixture file names and `source` values keep the name; the site and READMEs don't. |
 
-Numbers that appear in many files (grep all of them when one changes): fixture counts (13,565 =
+Numbers that appear in many files are measured by `node scripts/numbers.mjs`; when one changes,
+`--write` replaces it everywhere, and the `update-numbers` skill
+(`.claude/skills/update-numbers/SKILL.md`) lists what is left to do by hand. They are: fixture counts (13,565 =
 1,280 handwritten + 12,285 generated), test counts (vitest 1,436, pytest 1,428), CI matrices
 (Node 22/24 + 18/20, Python 3.9 to 3.14, Rust stable + 1.74, Go stable + 1.22, C: GCC, Clang,
 ARM64, shared, macOS, MSVC, 32-bit x86 and GCC 9 with CMake 3.16), the 27 version types, the sizes
@@ -1138,8 +1156,8 @@ Version rules:
   marker, so `--check` stays clean after the bump). The release PR writes `c/CHANGELOG.md`, and
   merging it tags `c-vX.Y.Z` (the default `-` separator). C was first tagged at 0.7.0, a release
   with no files (`publish-c` failed on a test, see below); 0.7.1 is the first with files. The
-  manifest starts C at the linked 0.6.1, so expect its first changelog to link a `c-v0.6.1` tag
-  that never existed, as Go's and Rust's first entries did, and to list every commit under `c/`.
+  manifest starts C at the linked 0.6.1, so its first changelog entry (0.7.0) links a `c-v0.6.1` tag
+  that never existed, as Go's and Rust's first entries did, and lists every commit under `c/`.
 - **C publishing is files on the GitHub Release.** The `publish-c` job in `release.yml`
   (environment `c`, every action pinned by SHA) checks out the tag, checks that `c/VERSION`, the
   CMake version, `TRACKPARSE_VERSION`, `TP_SPEC_VERSION`, `spec/VERSION` and the tag agree and that
@@ -1155,7 +1173,9 @@ Version rules:
   release gets a new patch version, never a re-upload.
   The FetchContent examples pin a version by hand: the `URL` lines in `README.md`,
   `c/README.md` and `start/getting-started.mdx` (and the amalgamation file name there). After a
-  release, point them at the new `c-vX.Y.Z` files; the install switch (`site/src/lib/lang.ts`)
+  release, point them at the new `c-vX.Y.Z` files (the `update-numbers` skill has the steps, and
+  the examples that name a minor version: `find_package(trackparse 0.8 …)` and the soname in
+  `c/README.md`, the pin examples in the js, python and rust READMEs); the install switch (`site/src/lib/lang.ts`)
   follows `js/package.json` on its own.
 - **A publish job failed after the tags were created?** Fix the cause on `main` with a hidden commit
   type (`ci`/`chore`, so no new release), then re-run publishing for the existing tag:
@@ -1249,6 +1269,7 @@ Version rules:
       `c/tests/skip.json` did not grow
 - [ ] `node scripts/compare-ports.mjs` reports 0 differences (all five ports)
 - [ ] `pnpm --filter trackparse size` and `check:package` pass
+- [ ] `node scripts/numbers.mjs` says the docs agree with the repo (fixture and test counts, sizes)
 - [ ] R13 changes: `node scripts/corpus-check.mjs` passes when you have the corpus
 - [ ] Conventional commits and PR title; `feat` if any fixture expectation changed
 - [ ] Site pages (`site/src/content/docs`) and READMEs updated in the same PR, examples in

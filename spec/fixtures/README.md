@@ -20,7 +20,7 @@ shorthand for the first primary artist). See [`../generator/README.md`](../gener
 
 Each file validates against [`../schema/fixture-file.schema.json`](../schema/fixture-file.schema.json).
 The rule IDs in `rules` are the ones in [`../SPEC.md`](../SPEC.md), also shown on the
-[site](https://4matic.github.io/trackparse/reference/spec/) with an anchor per rule (`#r6-artisttitle-separator`, `#r132-times`).
+[site](https://4matic.github.io/trackparse/reference/spec/) with an anchor per rule group (`#r6-artisttitle-separator`, `#r132-times`).
 
 ## File format
 
