@@ -1,3 +1,4 @@
 dist/
 .astro/
 src/content/docs/reference/spec.md
+src/content/docs/project/changelog.md
