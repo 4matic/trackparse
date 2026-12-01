@@ -1,0 +1,14 @@
+{
+  "fixtures.total": 13565,
+  "fixtures.tracklist": 1246,
+  "fixtures.tracklistHandwritten": 310,
+  "fixtures.tracklistGenerated": 936,
+  "fixtures.handwritten": 1280,
+  "fixtures.generated": 12285,
+  "fixtures.handwrittenFiles": 28,
+  "versionTypes": 27,
+  "tests.vitest": 1436,
+  "tests.pytest": 1428,
+  "size.coreGzipBytes": 18972,
+  "size.tracklistGzipBytes": 8606
+}

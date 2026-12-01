@@ -19,6 +19,7 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "package.json"
+      - "scripts/numbers.*"
       - ".github/workflows/spec.yml"
 
 jobs:
@@ -38,6 +39,9 @@ jobs:
         run: pnpm --filter @trackparse/fixture-gen check
       - name: Generator tests
         run: pnpm --filter @trackparse/fixture-gen test
+      # Counts only: the test counts need both suites, and gzip sizes can differ by zlib version.
+      - name: Published numbers match the fixtures and the schema
+        run: node scripts/numbers.mjs --no-tests --no-sizes
       - name: Port data codegen is up to date
         run: pnpm --filter trackparse gen:data:check
       - name: js, python, rust, go, c and spec versions are linked
