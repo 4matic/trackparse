@@ -10,6 +10,8 @@ on:
       - "site/**"
       - "spec/**"
       - "js/**"
+      # project/changelog is built from every package's changelog.
+      - "*/CHANGELOG.md"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/pages.yml"
@@ -17,6 +19,7 @@ on:
     paths:
       - "site/**"
       - "spec/SPEC.md"
+      - "*/CHANGELOG.md"
       - "pnpm-lock.yaml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

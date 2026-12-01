@@ -4,11 +4,11 @@
   "type": "module",
   "description": "Documentation site and playground for trackparse (GitHub Pages)",
   "scripts": {
-    "sync": "node scripts/sync-spec.mjs",
-    "dev": "node scripts/sync-spec.mjs && astro dev",
-    "build": "node scripts/sync-spec.mjs && astro build",
+    "sync": "node scripts/sync-spec.mjs && node scripts/sync-changelog.mjs",
+    "dev": "node scripts/sync-spec.mjs && node scripts/sync-changelog.mjs && astro dev",
+    "build": "node scripts/sync-spec.mjs && node scripts/sync-changelog.mjs && astro build",
     "preview": "astro preview",
-    "check": "node scripts/sync-spec.mjs && astro check"
+    "check": "node scripts/sync-spec.mjs && node scripts/sync-changelog.mjs && astro check"
   },
   "dependencies": {
     "@astrojs/starlight": "0.42.6",

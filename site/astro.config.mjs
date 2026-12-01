@@ -107,6 +107,7 @@ export default defineConfig({
             { label: "Ports", slug: "project/ports" },
             { label: "Compared to others", slug: "project/comparison" },
             { label: "Limitations and roadmap", slug: "project/roadmap" },
+            { label: "Changelog", slug: "project/changelog" },
             { label: "Contributing", slug: "project/contributing" },
           ],
         },

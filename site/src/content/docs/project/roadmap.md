@@ -33,13 +33,8 @@ explains what a useful report looks like.
 
 1. Tracklist features from the list above, starting with durations and trailing times.
 
-The changelogs list what has shipped so far:
-[JavaScript](https://github.com/4matic/trackparse/blob/main/js/CHANGELOG.md),
-[Python](https://github.com/4matic/trackparse/blob/main/python/CHANGELOG.md),
-[Rust](https://github.com/4matic/trackparse/blob/main/rust/CHANGELOG.md),
-[Go](https://github.com/4matic/trackparse/blob/main/go/CHANGELOG.md) and the
-[spec](https://github.com/4matic/trackparse/blob/main/spec/CHANGELOG.md). The C library gets its
-changelog (`c/CHANGELOG.md`) with 0.7.0; 0.7.1 is its first release with files to download.
+The [changelog](/trackparse/project/changelog/) lists what has shipped so far, release by
+release, for every package and the spec.
 
 ## See also
 
