@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.3](https://github.com/4matic/trackparse/compare/c-v0.8.2...c-v0.8.3) (2026-12-01)
+
+
+### Documentation
+
+* changelog links, tracklist fixture counts, the C README's other-languages table and links, pins at 0.8 ([381dd4b](https://github.com/4matic/trackparse/commit/381dd4b17beb5990424e3a1bc836bd79b8f30464))
+* the C FetchContent examples download 0.8.2 ([331f65b](https://github.com/4matic/trackparse/commit/331f65bbceb126674db833f62523e359f5c47051))
+
 ## [0.8.2](https://github.com/4matic/trackparse/compare/c-v0.8.1...c-v0.8.2) (2026-11-30)
 
 
