@@ -58,7 +58,6 @@ dev = [
   "jsonschema>=4.18",
   "ruff>=0.6",
   "mypy>=1.10",
-  "twine>=5",
 ]
 
 [tool.hatch.build.targets.wheel]
