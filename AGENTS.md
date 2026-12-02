@@ -367,7 +367,7 @@ Every port must produce byte-identical output. The full text is SPEC.md R0; in s
 
 ## Commands
 
-Run from the repo root (pnpm workspace; Node ≥ 22 for development: pnpm 11 and vitest need it).
+Run from the repo root (pnpm workspace; Node 22.18 or newer on the 22 line, or Node 24, for development: pnpm 11, tsup and vitest need it; building the site needs 22.23.4 or newer).
 
 | Command | What it does |
 |---|---|
@@ -755,6 +755,9 @@ with the count.
 - **Warning names link to `reference/warnings`** with a text fragment
   (`#tracklist-warnings:~:text=<code>`); dashes in the code are encoded as `%2D`. The section ids
   are `track-warnings`, `tracklist-warnings` and `edit-warnings`.
+- **`scopedStyleStrategy: "where"` in `astro.config.mjs` is needed.** Starlight 0.43 stopped
+  setting it. Without it a component's scoped rule gains specificity and beats `custom.css` and
+  the media-query resets (the comparison table, the stats block, the playground's tracklist table).
 - **Astro 7's Markdown processor rejects rehype plugins.** Small DOM fixes are head scripts in
   `astro.config.mjs` (the `nowrap` class on space-free code in tables).
 - **Building somewhere else.** `astro build --outDir` into `/tmp` fails with `EXDEV` (rename across
