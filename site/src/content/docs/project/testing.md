@@ -146,7 +146,7 @@ workflows whose files it touches:
 ## Run it yourself
 
 ```sh
-# JavaScript (from the repository root; Node 22 or newer, pnpm)
+# JavaScript (from the repository root; Node 22 or 24, pnpm)
 pnpm install
 pnpm test          # fixtures, properties, generator tests
 pnpm conformance   # pass rate per fixture file and per spec rule

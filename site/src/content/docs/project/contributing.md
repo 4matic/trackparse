@@ -53,7 +53,7 @@ scripts/     cross-port diff and other tools
 
 ## Working on the JavaScript package
 
-From the repository root. Development needs Node 22 or newer and pnpm.
+From the repository root. Development needs Node 22 or 24 (22.23.4 or newer to build this site) and pnpm.
 
 ```sh
 pnpm install

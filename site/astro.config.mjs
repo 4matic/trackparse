@@ -9,6 +9,8 @@ export default defineConfig({
   site: "https://4matic.github.io",
   base: "/trackparse",
   trailingSlash: "always",
+  // Starlight 0.43 stopped setting this. The component styles are written to lose to custom.css.
+  scopedStyleStrategy: "where",
   // The Python guide was folded into the other pages (every example has a Python tab). PyPI links here.
   redirects: { "/guides/python/": "/trackparse/start/getting-started/" },
   markdown: { smartypants: false },

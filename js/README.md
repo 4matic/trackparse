@@ -618,7 +618,7 @@ fixture input. You can parse in one language and read the result in another.
 
 ## Development
 
-From the root of the [repository](https://github.com/4matic/trackparse), with Node 22 or later and
+From the root of the [repository](https://github.com/4matic/trackparse), with Node 22 or 24 and
 [pnpm](https://pnpm.io/):
 
 ```sh
