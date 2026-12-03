@@ -278,6 +278,8 @@ scripts/dump_py.py        Python side of compare-ports (JSONL in, to_dict() JSON
                           tarball and amalgamation on the GitHub Release),
                           pages.yml (build site/, deploy to GitHub Pages),
                           pr-title.yml (conventional PR titles)
+.github/dependabot.yml    one grouped pull request per ecosystem and week (npm, uv, cargo, actions),
+                          titled `chore(deps)` (opens no release PR), versions at least 7 days old
 .github/release-notes/    optional hand-written highlights prepended to a GitHub Release
 release-please-config.json, .release-please-manifest.json   release automation (never hand-edit the manifest)
 CHANGELOG.md              index of the per-component changelogs (by hand; links the site's page)

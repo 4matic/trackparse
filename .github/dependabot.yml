@@ -1,0 +1,61 @@
+# One grouped pull request per ecosystem and week, so development dependencies do not fall
+# behind until the alerts pile up. Every title is "chore(deps): ...", a hidden commit type:
+# merging one opens no release PR. A new version waits 7 days before Dependabot proposes it.
+version: 2
+
+updates:
+  # The pnpm workspace: js/, spec/generator/ and site/ share the root pnpm-lock.yaml.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm:
+        patterns: ["*"]
+
+  # The Python dev group (python/pyproject.toml and python/uv.lock).
+  - package-ecosystem: uv
+    directory: /python
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      python:
+        patterns: ["*"]
+
+  # unicode-normalization and its dependencies (rust/Cargo.toml and rust/Cargo.lock).
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      rust:
+        patterns: ["*"]
+
+  # The actions in .github/workflows, pinned by tag or by SHA.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      actions:
+        patterns: ["*"]
