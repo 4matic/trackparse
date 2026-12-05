@@ -17,6 +17,11 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # TypeScript 7 has no compiler API, which tsup's type declaration build needs. Move to it
+      # by hand when tsup supports it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   # No entry for python/uv.lock: Dependabot's uv updater pins the newest version of a package and
   # fails when that version has dropped Python 3.9 (pytest 9, mypy, hypothesis and jsonschema all
