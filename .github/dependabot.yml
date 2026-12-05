@@ -18,19 +18,10 @@ updates:
       npm:
         patterns: ["*"]
 
-  # The Python dev group (python/pyproject.toml and python/uv.lock).
-  - package-ecosystem: uv
-    directory: /python
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 7
-    commit-message:
-      prefix: "chore(deps)"
-    groups:
-      python:
-        patterns: ["*"]
+  # No entry for python/uv.lock: Dependabot's uv updater pins the newest version of a package and
+  # fails when that version has dropped Python 3.9 (pytest 9, mypy, hypothesis and jsonschema all
+  # have), where uv itself keeps an older version for 3.9. Refresh it by hand with
+  # `uv lock --upgrade` in python/. Dependabot alerts still cover the file.
 
   # unicode-normalization and its dependencies (rust/Cargo.toml and rust/Cargo.lock).
   - package-ecosystem: cargo
