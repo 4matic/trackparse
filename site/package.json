@@ -14,9 +14,9 @@
     "@astrojs/starlight": "0.43.2",
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
-    "@lucide/astro": "1.48.0",
+    "@lucide/astro": "1.82.0",
     "astro": "7.4.14",
-    "lucide": "1.48.0",
+    "lucide": "1.82.0",
     "trackparse": "workspace:*"
   }
 }
